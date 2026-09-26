@@ -1,8 +1,10 @@
-"""Prospect page — Feature 1: the FORM view (submit request)."""
+"""Prospect page — FORM view (Feature 1) + live PROCESSING view (Feature 2)."""
 import re
 
 import streamlit as st
 
+from components.event_feed import fetch_events
+from components.progress_steps import render_progress
 from services.artifacts import upload_bytes, upload_text
 from services.aws import INPUTS_BUCKET
 from services.leads_repo import create_lead, get_lead, new_lead_id
@@ -56,21 +58,34 @@ def save_submission(company, name, email, role, country, industry, audio, text, 
     return lead_id
 
 
+@st.fragment(run_every=2)
+def live_progress(lead_id: str) -> None:
+    """Re-runs every 2 s on its own, without reloading the rest of the page."""
+    lead = get_lead(lead_id) or {}
+    events = fetch_events(lead_id)
+    render_progress(events, lead.get("status", "RECEIVED"))
+    with st.expander("Developer check (remove later)"):
+        st.write(f"Status: `{lead.get('status')}` · events received: {len(events)}")
+        if events:
+            st.json(events[-1])
+
+
 # ---------------- page ----------------
 st.title("Get a free AWS solution estimate")
-st.write("Describe your problem. You'll get a reviewed estimate by email, usually within minutes.")
 
 if "lead_id" in st.session_state:
-    lead = get_lead(st.session_state["lead_id"], include_contact=True)
-    st.success(f"Thanks, {(lead or {}).get('contact_name', '')} — we've received your request.")
-    st.caption(f"Reference: {st.session_state['lead_id']}  ·  Status: {(lead or {}).get('status', 'unknown')}")
-    st.info("Next feature: a live progress list will appear here.")
-    with st.expander("Developer check (remove later): saved lead record"):
-        st.json(lead or {})
+    lead_id = st.session_state["lead_id"]
+    lead = get_lead(lead_id, include_contact=True) or {}
+    first = (lead.get("contact_name") or "").split(" ")[0]
+    st.success(f"Thanks{', ' + first if first else ''} — we're working on your estimate.")
+    st.caption(f"Reference: {lead_id}")
+    live_progress(lead_id)
     if st.button("Submit another request"):
         del st.session_state["lead_id"]
         st.rerun()
     st.stop()
+
+st.write("Describe your problem. You'll get a reviewed estimate by email, usually within minutes.")
 
 with st.form("request_form"):
     c1, c2 = st.columns(2)
