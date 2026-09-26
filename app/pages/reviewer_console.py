@@ -3,6 +3,7 @@ import streamlit as st
 
 from components.activity_log import render_log
 from components.event_feed import fetch_events
+from components.intake_panel import render_intake
 from services.aws import REVIEWER_PASSWORD
 from services.leads_repo import get_lead, list_leads
 
@@ -19,7 +20,7 @@ if not st.session_state.get("reviewer_authed"):
     st.stop()
 
 top = st.columns([4, 1])
-top[0].caption("Feature 2: lead list + live activity log. Stage panels and actions come in later features.")
+top[0].caption("Feature 3: lead list · live activity log · intake panel.")
 if top[1].button("Refresh list"):
     st.rerun()
 
@@ -51,7 +52,7 @@ left, right = st.columns([3, 2], gap="large")
 
 with left:
     st.subheader("Lead")
-    st.caption("Stage panels (requirements, design, cost, …) arrive in Features 3–9.")
+    st.caption("More stage panels (requirements, design, cost, …) arrive in Features 4–9.")
 
 
 @st.fragment(run_every=2)
@@ -59,10 +60,11 @@ def live_panel(lead_id: str) -> None:
     lead = get_lead(lead_id) or {}
     events = fetch_events(lead_id)
     with left:
-        c = st.columns(3)
-        c[0].metric("Status", lead.get("status", "—"))
+        c = st.columns([3, 1, 1])
+        c[0].metric("Status", lead.get("status", "—").replace("_", " "))
         c[1].metric("Events", len(events))
         c[2].metric("Inputs", len(lead.get("inputs", {})))
+        render_intake(lead_id)
     with right:
         st.subheader("Agent activity")
         with st.container(height=460, border=True):

@@ -6,7 +6,8 @@ import streamlit as st
 from components.event_feed import fetch_events
 from components.progress_steps import render_progress
 from services.artifacts import upload_bytes, upload_text
-from services.aws import INPUTS_BUCKET
+from backend.runner import start_in_background
+from services.aws import AUTO_RUN, INPUTS_BUCKET
 from services.leads_repo import create_lead, get_lead, new_lead_id
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -114,7 +115,10 @@ if submitted:
     else:
         with st.spinner("Saving your request…"):
             try:
-                st.session_state["lead_id"] = save_submission(company, name, email, role, country, industry, audio, text, pdf)
+                lead_id = save_submission(company, name, email, role, country, industry, audio, text, pdf)
+                st.session_state["lead_id"] = lead_id
+                if AUTO_RUN:
+                    start_in_background(lead_id)  # the agents start working now
             except Exception as ex:  # shown to developer during building
                 st.error("Something went wrong on our side while saving your request.")
                 st.exception(ex)

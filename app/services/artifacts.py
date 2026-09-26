@@ -15,6 +15,20 @@ def upload_text(bucket: str, key: str, text: str) -> str:
     return upload_bytes(bucket, key, text.encode("utf-8"), "text/plain; charset=utf-8")
 
 
+def get_bytes(bucket: str, key: str) -> bytes:
+    return client("s3").get_object(Bucket=bucket, Key=key)["Body"].read()
+
+
+def get_text(bucket: str, key: str) -> str:
+    return get_bytes(bucket, key).decode("utf-8")
+
+
+def split_uri(uri: str) -> tuple[str, str]:
+    """'s3://bucket/a/b.txt' -> ('bucket', 'a/b.txt')"""
+    bucket, key = uri.removeprefix("s3://").split("/", 1)
+    return bucket, key
+
+
 def put_json(bucket: str, key: str, data: dict) -> str:
     return upload_bytes(bucket, key, json.dumps(data, indent=2).encode("utf-8"), "application/json")
 
