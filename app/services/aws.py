@@ -1,0 +1,33 @@
+"""One shared AWS connection for the whole app, using the profile and region in .env."""
+import os
+from functools import lru_cache
+
+import boto3
+from dotenv import load_dotenv
+
+load_dotenv()
+
+REGION = os.getenv("AWS_REGION", "us-east-1")
+PROFILE = os.getenv("AWS_PROFILE") or None
+
+INPUTS_BUCKET = os.getenv("INPUTS_BUCKET", "")
+OUTPUTS_BUCKET = os.getenv("OUTPUTS_BUCKET", "")
+LEADS_TABLE = os.getenv("LEADS_TABLE", "advisor_leads")
+EVENTS_TABLE = os.getenv("EVENTS_TABLE", "advisor_events")
+REVIEWER_PASSWORD = os.getenv("REVIEWER_PASSWORD", "")
+
+
+@lru_cache(maxsize=1)
+def session() -> boto3.Session:
+    return boto3.Session(profile_name=PROFILE, region_name=REGION)
+
+
+@lru_cache(maxsize=None)
+def client(name: str):
+    return session().client(name)
+
+
+@lru_cache(maxsize=None)
+def table(name: str):
+    """DynamoDB table object (high-level API: plain Python dicts in and out)."""
+    return session().resource("dynamodb").Table(name)
