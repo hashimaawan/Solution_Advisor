@@ -1,0 +1,30 @@
+"""Re-run the pipeline for an existing lead FROM a chosen stage, reusing saved files.
+Saves time and money: e.g. testing the Architect doesn't repeat Transcribe, Textract or the questions.
+
+    python scripts\\run_from.py --lead no-xxxx --from architecture
+    python scripts\\run_from.py --lead no-xxxx --from cost             (re-price only, cheapest)
+    python scripts\\run_from.py --lead no-xxxx --from requirements     (asks the prospect again)
+    python scripts\\run_from.py --lead no-xxxx --from intake           (full run, like a new submission)
+"""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+
+from backend import runner  # noqa: E402
+
+STAGES = {
+    "intake": runner.run_pipeline,             # intake -> requirements -> (pause)
+    "requirements": runner.run_requirements,   # requirements -> (pause, or continues)
+    "architecture": runner.continue_after_requirements,   # architect -> cost -> ...
+    "cost": runner.run_cost,                              # re-price the latest design only
+}
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--lead", required=True)
+ap.add_argument("--from", dest="stage", required=True, choices=list(STAGES))
+args = ap.parse_args()
+print(f"Running {args.lead} from '{args.stage}' — watch the console's activity log…")
+STAGES[args.stage](args.lead)
+print("Done. Status:", runner.get_lead(args.lead).get("status"))

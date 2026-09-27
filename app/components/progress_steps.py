@@ -19,7 +19,9 @@ STAGE_TO_STEP = {
 }
 
 # temporary end points while later features are being built
-DEV_STOPS = {"INTAKE_DONE": (1, "intake"), "REQUIREMENTS_DONE": (2, "requirements")}
+DEV_STOPS = {"INTAKE_DONE": (1, "intake"), "REQUIREMENTS_DONE": (2, "requirements"),
+             "ARCHITECTURE_DONE": (3, "the design"),
+             "COST_DONE": (3, "the cost estimate")}
 
 
 def current_step(events: list[dict], status: str) -> int:

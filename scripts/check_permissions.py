@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 
 from botocore.exceptions import ClientError  # noqa: E402
 
-from services.aws import REGION, client  # noqa: E402
+from services.aws import REGION, client, session  # noqa: E402
 
 CHECKS = [
     ("Transcribe", lambda: client("transcribe").list_transcription_jobs(MaxResults=1)),
@@ -22,6 +22,7 @@ CHECKS = [
     ("S3 Vectors", lambda: client("s3vectors").list_vector_buckets(maxResults=1)),
     ("AgentCore", lambda: client("bedrock-agentcore-control").list_agent_runtimes(maxResults=1)),
     ("SES", lambda: client("sesv2").get_account()),
+    ("Price List API", lambda: session().client("pricing", region_name="us-east-1").describe_services(MaxResults=1)),
 ]
 
 print(f"Region: {REGION}\n")

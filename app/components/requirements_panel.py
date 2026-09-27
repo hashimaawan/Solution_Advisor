@@ -20,13 +20,13 @@ def render_requirements(lead_id: str) -> None:
             return
         st.markdown(md(data.get("summary", "")))
         u = data.get("usage", {})
-        st.caption(f"Claude Haiku 4.5 · {u.get('inputTokens', 0)} input / {u.get('outputTokens', 0)} output tokens")
+        st.caption(f"{u.get('model_id', 'Claude Haiku 4.5')} · {u.get('inputTokens', 0)} input / {u.get('outputTokens', 0)} output tokens")
         st.markdown("**Requirements** (what it must do)")
-        st.dataframe([{"ID": r["id"], "Requirement": r["text"], "Source": r["source"]} for r in data["requirements"]],
+        st.dataframe([{"ID": r["id"], "Requirement": r["text"], "Source": r["source"]} for r in data.get("requirements", [])],
                      hide_index=True, width="stretch")
         st.markdown("**Constraints** (limits it must respect)")
         st.dataframe([{"ID": c["id"], "Constraint": c["text"], "Severity": c["severity"], "Source": c["source"]}
-                      for c in data["constraints"]], hide_index=True, width="stretch")
+                      for c in data.get("constraints", [])], hide_index=True, width="stretch")
         for k in data.get("conflicts", []):
             res = f" → **resolved: {md(k['resolution'])}**" if k.get("resolution") else ""
             st.warning(f"**{k['id']} (affects {k['ref']})** — {md(k['summary'])}  \n"

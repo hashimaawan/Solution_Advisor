@@ -9,7 +9,7 @@ Pipeline so far:
 import threading
 import traceback
 
-from backend import intake, requirements_analyst
+from backend import cost_estimator, intake, requirements_analyst, solutions_architect
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
 from services.events_repo import emit_event
@@ -103,6 +103,7 @@ def run_requirements(lead_id: str) -> dict:
         update_status(lead_id, "WAITING_FOR_PROSPECT")
     else:
         finish_requirements(lead_id, reqs, {})
+        continue_after_requirements(lead_id)
     return reqs
 
 
@@ -124,8 +125,89 @@ def resume_after_answers(lead_id: str, answers: dict) -> dict:
     emit_event(lead_id, "Prospect", "clarify", f"Answered — {summary}", kind="human", level="success")
     update_status(lead_id, "PROCESSING")
     emit_event(lead_id, "Supervisor", "clarify", "Resuming with the prospect's answers", kind="resume")
-    return finish_requirements(lead_id, reqs, answers)
-    # Feature 5 will continue here with the Architect.
+    final = finish_requirements(lead_id, reqs, answers)
+    continue_after_requirements(lead_id)
+    return final
+
+
+def continue_after_requirements(lead_id: str) -> None:
+    """Everything after the requirements are final. Features 7-10 will extend this."""
+    run_architecture(lead_id)
+    run_cost(lead_id)
+
+
+# ---------------- Feature 5B: Solutions Architect ----------------
+def _next_version(lead_id: str, prefix: str) -> int:
+    keys = artifacts.list_keys(OUTPUTS_BUCKET, f"{lead_id}/{prefix}_v")
+    return len([k for k in keys if k.endswith(".json")]) + 1
+
+
+def run_architecture(lead_id: str) -> dict:
+    reqs = load(lead_id, "requirements_final.json")
+    if reqs is None:
+        raise RuntimeError("requirements_final.json not found — finish requirements first")
+    form = (load(lead_id, "intake.json") or {}).get("form", {})
+    version = _next_version(lead_id, "architecture")
+    update_status(lead_id, "PROCESSING")
+    emit_event(lead_id, "Architect", "architecture", f"Designing v{version} (Claude Sonnet + AWS guidance search)…", kind="start")
+
+    def on_search(query, results):
+        top = results[0] if results else None
+        detail = f"top: {top['file']} ({top['score']:.2f})" if top and top.get("score") is not None else "no results"
+        emit_event(lead_id, "Architect", "architecture", f"🔎 {query} — {detail}")
+
+    arch, usage, searches = solutions_architect.design(reqs, form, on_search=on_search)
+    arch.update(version=version, usage=usage)
+    save(lead_id, f"architecture_v{version}.json", arch)
+    uri = save(lead_id, "architecture.json", arch)  # always the latest version
+
+    g = [d["grounding"] for d in arch["decisions"] if d["grounding"] != "n/a"]
+    emit_event(lead_id, "Architect", "architecture",
+               f"Design v{version} · {len(arch['components'])} components · {len(arch['bill_of_materials'])} BOM lines · "
+               f"grounding {g.count('strong')} strong / {g.count('partial')} partial / {g.count('none')} none · "
+               f"{len(searches)} searches · {usage['inputTokens']}/{usage['outputTokens']} tokens",
+               level="success", artifact=uri)
+    for w in arch["warnings"]:
+        emit_event(lead_id, "Architect", "architecture", f"Check: {w}", level="warn")
+    update_status(lead_id, "ARCHITECTURE_DONE")
+    return arch
+
+
+# ---------------- Feature 6: Cost Estimator ----------------
+def run_cost(lead_id: str) -> dict:
+    arch = load(lead_id, "architecture.json")
+    reqs = load(lead_id, "requirements_final.json")
+    if arch is None or reqs is None:
+        raise RuntimeError("architecture.json / requirements_final.json not found — run the Architect first")
+    version = arch.get("version", 1)
+    update_status(lead_id, "PROCESSING")
+    emit_event(lead_id, "Cost Estimator", "cost",
+               f"Pricing design v{version} · {len(arch['bill_of_materials'])} BOM lines · region {arch.get('region')}…", kind="start")
+
+    def on_search(code, keywords, results):
+        emit_event(lead_id, "Cost Estimator", "cost", f"💲 {code} · '{keywords}' → {len(results)} price(s)")
+
+    def on_download(code):
+        emit_event(lead_id, "Cost Estimator", "cost", f"⏳ Downloading AWS price list for {code} (first time; cached 7 days)…")
+
+    cost, usage = cost_estimator.estimate(arch, reqs, on_search=on_search, on_download=on_download)
+    cost.update(version=version, usage=usage)
+    save(lead_id, f"cost_v{version}.json", cost)
+    uri = save(lead_id, "cost.json", cost)
+
+    t, b = cost["totals"], cost["budget_usd"]
+    verdict = "no budget given" if b is None else ("within budget" if cost["within_budget"] else "OVER budget")
+    emit_event(lead_id, "Cost Estimator", "cost",
+               f"v{version} range ${t['low']:,.2f} / ${t['expected']:,.2f} / ${t['high']:,.2f} per month · "
+               f"budget {('$' + format(b, ',.0f')) if b is not None else '—'} → {verdict} · "
+               f"{len(cost['lines'])} priced, {len(cost['unpriced'])} unpriced · {len(cost['searches'])} searches",
+               level="success" if cost["within_budget"] in (True, None) and cost["complete"] else "warn", artifact=uri)
+    for u in cost["unpriced"]:
+        emit_event(lead_id, "Cost Estimator", "cost", f"Unpriced line {u['line']} ({u['item']}): {u['reason']}", level="warn")
+    for w in cost["warnings"]:
+        emit_event(lead_id, "Cost Estimator", "cost", f"Check: {w}", level="warn")
+    update_status(lead_id, "COST_DONE")
+    return cost
 
 
 # ---------------- background runners ----------------

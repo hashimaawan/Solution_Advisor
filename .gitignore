@@ -3,4 +3,10 @@
 __pycache__/
 *.pyc
 .streamlit/secrets.toml
+
+# downloaded AWS guides (already in S3; don't commit copyrighted PDFs)
+kb_docs/
+
+# local AWS Price List cache
+pricing_cache/
 .env.example
