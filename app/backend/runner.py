@@ -9,7 +9,9 @@ Pipeline so far:
 import threading
 import traceback
 
-from backend import cost_estimator, intake, requirements_analyst, solutions_architect
+from backend import cost_estimator, critic, intake, requirements_analyst, solutions_architect
+
+MAX_CRITIC_ROUNDS = 2
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
 from services.events_repo import emit_event
@@ -131,32 +133,36 @@ def resume_after_answers(lead_id: str, answers: dict) -> dict:
 
 
 def continue_after_requirements(lead_id: str) -> None:
-    """Everything after the requirements are final. Features 7-10 will extend this."""
+    """Everything after the requirements are final. Features 8-10 will extend this."""
     run_architecture(lead_id)
     run_cost(lead_id)
+    run_review_loop(lead_id)
 
 
 # ---------------- Feature 5B: Solutions Architect ----------------
 def _next_version(lead_id: str, prefix: str) -> int:
-    keys = artifacts.list_keys(OUTPUTS_BUCKET, f"{lead_id}/{prefix}_v")
+    """architecture -> counts architecture_v*.json; critic_r -> counts critic_r*.json."""
+    stem = prefix if prefix.endswith("_r") else f"{prefix}_v"
+    keys = artifacts.list_keys(OUTPUTS_BUCKET, f"{lead_id}/{stem}")
     return len([k for k in keys if k.endswith(".json")]) + 1
 
 
-def run_architecture(lead_id: str) -> dict:
+def run_architecture(lead_id: str, previous: dict | None = None, feedback: str | None = None) -> dict:
     reqs = load(lead_id, "requirements_final.json")
     if reqs is None:
         raise RuntimeError("requirements_final.json not found — finish requirements first")
     form = (load(lead_id, "intake.json") or {}).get("form", {})
     version = _next_version(lead_id, "architecture")
     update_status(lead_id, "PROCESSING")
-    emit_event(lead_id, "Architect", "architecture", f"Designing v{version} (Claude Sonnet + AWS guidance search)…", kind="start")
+    what = f"Revising → v{version} using the Critic's findings" if feedback else f"Designing v{version}"
+    emit_event(lead_id, "Architect", "architecture", f"{what} (Claude Sonnet + AWS guidance search)…", kind="start")
 
     def on_search(query, results):
         top = results[0] if results else None
         detail = f"top: {top['file']} ({top['score']:.2f})" if top and top.get("score") is not None else "no results"
         emit_event(lead_id, "Architect", "architecture", f"🔎 {query} — {detail}")
 
-    arch, usage, searches = solutions_architect.design(reqs, form, on_search=on_search)
+    arch, usage, searches = solutions_architect.design(reqs, form, on_search=on_search, previous=previous, feedback=feedback)
     arch.update(version=version, usage=usage)
     save(lead_id, f"architecture_v{version}.json", arch)
     uri = save(lead_id, "architecture.json", arch)  # always the latest version
@@ -208,6 +214,51 @@ def run_cost(lead_id: str) -> dict:
         emit_event(lead_id, "Cost Estimator", "cost", f"Check: {w}", level="warn")
     update_status(lead_id, "COST_DONE")
     return cost
+
+
+# ---------------- Feature 7: Critic + revise loop ----------------
+def run_critic(lead_id: str, round_no: int) -> dict:
+    reqs, arch, cost = load(lead_id, "requirements_final.json"), load(lead_id, "architecture.json"), load(lead_id, "cost.json")
+    if not (reqs and arch and cost):
+        raise RuntimeError("requirements_final / architecture / cost not found — run the earlier stages first")
+    update_status(lead_id, "PROCESSING")
+    emit_event(lead_id, "Critic", "critic", f"Round {round_no}: reviewing design v{arch.get('version')} + cost (Claude Sonnet)…", kind="start")
+    result, usage = critic.review(reqs, arch, cost, round_no)
+    result["usage"] = usage
+    save(lead_id, f"critic_r{round_no}.json", result)
+    uri = save(lead_id, "critic.json", result)
+    c = result["counts"]
+    emit_event(lead_id, "Critic", "critic",
+               f"Round {round_no}: {result['verdict']} · {c['blocker']} blocker · {c['major']} major · {c['minor']} minor · "
+               f"{usage['inputTokens']}/{usage['outputTokens']} tokens",
+               level="success" if result["verdict"] == "APPROVE" else "warn", artifact=uri)
+    for f in result["findings"]:
+        if f["severity"] in ("blocker", "major"):
+            who = "rule" if f["by"] == "rule" else "critic"
+            emit_event(lead_id, "Critic", "critic", f"{f['id']} {f['severity']} ({f['ref']}, {who}): {f['issue']}", level="warn")
+    return result
+
+
+def run_review_loop(lead_id: str) -> dict:
+    """Critic → (revise → cost → critic) … at most MAX_CRITIC_ROUNDS reviews per run.
+    Review numbers continue across re-runs (review 3, 4 … if you re-run), so no file is overwritten."""
+    result = None
+    done_before = _next_version(lead_id, "critic_r") - 1
+    first, last = done_before + 1, done_before + MAX_CRITIC_ROUNDS
+    for round_no in range(first, last + 1):
+        result = run_critic(lead_id, round_no)
+        if result["verdict"] == "APPROVE":
+            emit_event(lead_id, "Supervisor", "critic", f"Design v{result['design_version']} approved by the Critic", level="success")
+            update_status(lead_id, "CRITIC_APPROVED")
+            return result
+        if round_no == last:
+            break
+        run_architecture(lead_id, previous=load(lead_id, "architecture.json"), feedback=critic.feedback_text(result))
+        run_cost(lead_id)
+    emit_event(lead_id, "Supervisor", "critic",
+               f"Round limit ({MAX_CRITIC_ROUNDS}) reached — open findings go to the human reviewer", level="warn")
+    update_status(lead_id, "CRITIC_OPEN_ISSUES")
+    return result
 
 
 # ---------------- background runners ----------------

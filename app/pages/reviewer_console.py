@@ -8,6 +8,7 @@ import streamlit as st
 
 from components.activity_log import render_log
 from components.cost_panel import render_cost
+from components.critic_panel import render_critic
 from components.design_panel import render_design
 from components.event_feed import fetch_events
 from components.intake_panel import render_intake
@@ -30,7 +31,7 @@ if not st.session_state.get("reviewer_authed"):
     st.stop()
 
 top = st.columns([3, 1, 1])
-top[0].caption("Feature 6: lead list · live activity log · intake, requirements, answers, design and cost panels.")
+top[0].caption("Feature 7: lead list · live activity log · intake, requirements, answers, design, cost and critic panels.")
 live = top[1].toggle("Live updates", value=True, help=f"Refresh status and activity every {REFRESH_SECONDS} s")
 if top[2].button("Refresh all"):
     st.cache_data.clear()
@@ -57,8 +58,16 @@ rows = [{
 } for l in leads]
 st.dataframe(rows, width="stretch", hide_index=True, height=min(38 * (len(rows) + 1) + 2, 260))
 
-labels = {l["lead_id"]: f"{l['lead_id']} · {l.get('company', '')} · {l.get('status', '')}" for l in leads}
-selected = st.selectbox("Open a lead", list(labels), format_func=lambda k: labels[k])
+# Stable dropdown: labels never include the (changing) status, and the choice is remembered
+# in session_state and the page address (?lead=...), so live status changes can't reset it.
+ids = [l["lead_id"] for l in leads]
+companies = {l["lead_id"]: l.get("company", "") for l in leads}
+if st.session_state.get("selected_lead") not in ids:
+    wanted = st.query_params.get("lead")
+    st.session_state["selected_lead"] = wanted if wanted in ids else ids[0]
+selected = st.selectbox("Open a lead", ids, key="selected_lead", format_func=lambda k: f"{k} · {companies.get(k, '')}")
+if st.query_params.get("lead") != selected:
+    st.query_params["lead"] = selected
 
 left, right = st.columns([3, 2], gap="large")
 
@@ -66,9 +75,9 @@ left, right = st.columns([3, 2], gap="large")
 lead = get_lead(selected) or {}
 with left:
     st.subheader("Lead")
-    st.caption("More stage panels (critic, offers, brief) arrive in Features 7–9.")
+    st.caption("More stage panels (offers, brief) arrive in Features 8–9.")
     for panel, args in ((render_intake, ()), (render_requirements, ()), (render_answers, (lead.get("status", ""),)),
-                        (render_design, ()), (render_cost, ())):
+                        (render_design, ()), (render_cost, ()), (render_critic, ())):
         try:
             panel(selected, *args)
         except Exception as ex:  # noqa: BLE001  one broken file must not break the whole console
@@ -76,7 +85,10 @@ with left:
 
 
 # ---- live part: status + activity log only ----
-def live_panel(lead_id: str) -> None:
+def live_panel() -> None:
+    lead_id = st.session_state.get("selected_lead")  # always the CURRENT choice, never a stale argument
+    if not lead_id:
+        return
     current = get_lead(lead_id) or {}
     events = fetch_events(lead_id)
     status = current.get("status", "—")
@@ -100,7 +112,7 @@ def live_panel(lead_id: str) -> None:
 
 with right:
     if live:
-        st.fragment(run_every=REFRESH_SECONDS)(live_panel)(selected)
+        st.fragment(run_every=REFRESH_SECONDS)(live_panel)()
     else:
-        live_panel(selected)
+        live_panel()
         st.caption("Live updates are off — click 'Refresh all' to update.")

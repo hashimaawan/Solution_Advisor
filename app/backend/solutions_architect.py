@@ -182,13 +182,25 @@ def check(result: dict, evidence: dict, reqs: dict) -> dict:
     return result
 
 
-def design(reqs: dict, form: dict, on_search=None) -> tuple[dict, dict, list]:
-    """Returns (architecture_dict, usage, searches)."""
+def revision_prompt(previous: dict, feedback: str) -> str:
+    comp = "\n".join(f"- {c['name']} ({c['aws_service']}): {c['purpose']}" for c in previous.get("components", []))
+    bom = "\n".join(f"- line {b['line']}: {b['aws_service']} · {b['item']} · {b['qty_formula']}" for b in previous.get("bill_of_materials", []))
+    return (f"\n\n## REVISION REQUEST\nYou are revising your previous design v{previous.get('version')}. Produce a COMPLETE "
+            f"new design (not a list of changes). Fix every blocker and major finding below; fix minor ones where cheap. "
+            f"In 'risks', mention any finding you deliberately did not fix and why. You may search the guides again.\n\n"
+            f"### Previous summary (region {previous.get('region')})\n{previous.get('summary', '')}\n\n"
+            f"### Previous components\n{comp}\n\n### Previous bill of materials\n{bom}\n\n### Critic findings\n{feedback}")
+
+
+def design(reqs: dict, form: dict, on_search=None, previous: dict | None = None,
+           feedback: str | None = None) -> tuple[dict, dict, list]:
+    """Returns (architecture_dict, usage, searches). With previous+feedback it produces a revised design."""
     from strands import tool  # imported here so tests can run without Strands
 
     evidence, searches = {}, []
     search_tool = tool(make_search_tool(evidence, searches, on_search))
-    out, usage = run_structured(SYSTEM_PROMPT, build_prompt(reqs, form), ArchitectureResult, SONNET_MODEL_ID,
+    prompt = build_prompt(reqs, form) + (revision_prompt(previous, feedback) if previous and feedback else "")
+    out, usage = run_structured(SYSTEM_PROMPT, prompt, ArchitectureResult, SONNET_MODEL_ID,
                                 max_tokens=12000, tools=[search_tool])
     result = check(out.model_dump(), evidence, reqs)
     result["searches"] = searches

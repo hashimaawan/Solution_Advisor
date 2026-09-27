@@ -9,4 +9,3 @@ kb_docs/
 
 # local AWS Price List cache
 pricing_cache/
-.env.example

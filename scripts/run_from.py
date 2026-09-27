@@ -3,6 +3,7 @@ Saves time and money: e.g. testing the Architect doesn't repeat Transcribe, Text
 
     python scripts\\run_from.py --lead no-xxxx --from architecture
     python scripts\\run_from.py --lead no-xxxx --from cost             (re-price only, cheapest)
+    python scripts\\run_from.py --lead no-xxxx --from critic           (review the latest design; may revise up to v+1)
     python scripts\\run_from.py --lead no-xxxx --from requirements     (asks the prospect again)
     python scripts\\run_from.py --lead no-xxxx --from intake           (full run, like a new submission)
 """
@@ -17,8 +18,9 @@ from backend import runner  # noqa: E402
 STAGES = {
     "intake": runner.run_pipeline,             # intake -> requirements -> (pause)
     "requirements": runner.run_requirements,   # requirements -> (pause, or continues)
-    "architecture": runner.continue_after_requirements,   # architect -> cost -> ...
+    "architecture": runner.continue_after_requirements,   # architect -> cost -> critic loop
     "cost": runner.run_cost,                              # re-price the latest design only
+    "critic": runner.run_review_loop,                     # critic loop on the latest design + cost
 }
 
 ap = argparse.ArgumentParser()
