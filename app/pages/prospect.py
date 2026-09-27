@@ -6,9 +6,9 @@ import streamlit as st
 from components.event_feed import fetch_events
 from components.progress_steps import render_progress
 from services.artifacts import upload_bytes, upload_text
-from backend.runner import start_in_background
+from backend.runner import load, resume_in_background, start_in_background
 from services.aws import AUTO_RUN, INPUTS_BUCKET
-from services.leads_repo import create_lead, get_lead, new_lead_id
+from services.leads_repo import create_lead, get_lead, new_lead_id, update_status
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_PDF_MB = 10
@@ -63,26 +63,59 @@ def save_submission(company, name, email, role, country, industry, audio, text, 
 def live_progress(lead_id: str) -> None:
     """Re-runs every 2 s on its own, without reloading the rest of the page."""
     lead = get_lead(lead_id) or {}
+    status = lead.get("status", "RECEIVED")
+    if status == "WAITING_FOR_PROSPECT":
+        st.rerun()  # reload the whole page so the questions appear
     events = fetch_events(lead_id)
-    render_progress(events, lead.get("status", "RECEIVED"))
+    render_progress(events, status)
     with st.expander("Developer check (remove later)"):
-        st.write(f"Status: `{lead.get('status')}` · events received: {len(events)}")
+        st.write(f"Status: `{status}` · events received: {len(events)}")
         if events:
             st.json(events[-1])
+
+
+def questions_view(lead_id: str) -> None:
+    reqs = load(lead_id, "requirements.json") or {}
+    questions = reqs.get("questions_for_prospect", [])
+    st.subheader("A few quick questions so your estimate is accurate")
+    with st.form(f"questions_{lead_id}"):
+        answers = {}
+        for i, q in enumerate(questions, 1):
+            answers[q["id"]] = st.pills(f"{i}. {q['text']}", q["options"], selection_mode="single",
+                                        key=f"ans_{lead_id}_{q['id']}")
+        go = st.form_submit_button("Continue", type="primary")
+    if go:
+        missing = [i for i, q in enumerate(questions, 1) if not answers.get(q["id"])]
+        if missing:
+            st.error("Please answer question " + ", ".join(map(str, missing)) + " before continuing.")
+            return
+        update_status(lead_id, "PROCESSING")  # stops the questions showing twice
+        resume_in_background(lead_id, answers)
+        st.rerun()
 
 
 # ---------------- page ----------------
 st.title("Get a free AWS solution estimate")
 
+# Keep the lead across page refreshes: ?lead=no-xxxx in the address bar
+if "lead_id" not in st.session_state and st.query_params.get("lead"):
+    if get_lead(st.query_params["lead"]):
+        st.session_state["lead_id"] = st.query_params["lead"]
+
 if "lead_id" in st.session_state:
     lead_id = st.session_state["lead_id"]
     lead = get_lead(lead_id, include_contact=True) or {}
     first = (lead.get("contact_name") or "").split(" ")[0]
-    st.success(f"Thanks{', ' + first if first else ''} — we're working on your estimate.")
-    st.caption(f"Reference: {lead_id}")
-    live_progress(lead_id)
+    if lead.get("status") == "WAITING_FOR_PROSPECT":
+        st.success(f"Thanks{', ' + first if first else ''} — we've read your request.")
+        questions_view(lead_id)
+    else:
+        st.success(f"Thanks{', ' + first if first else ''} — we're working on your estimate.")
+        st.caption(f"Reference: {lead_id}")
+        live_progress(lead_id)
     if st.button("Submit another request"):
         del st.session_state["lead_id"]
+        st.query_params.clear()
         st.rerun()
     st.stop()
 
@@ -117,6 +150,7 @@ if submitted:
             try:
                 lead_id = save_submission(company, name, email, role, country, industry, audio, text, pdf)
                 st.session_state["lead_id"] = lead_id
+                st.query_params["lead"] = lead_id
                 if AUTO_RUN:
                     start_in_background(lead_id)  # the agents start working now
             except Exception as ex:  # shown to developer during building

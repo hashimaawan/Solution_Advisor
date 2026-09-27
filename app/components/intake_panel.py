@@ -23,8 +23,8 @@ def render_intake(lead_id: str) -> None:
             return
         pii = data.get("pii_masked", {})
         c = st.columns(3)
-        c[0].metric("Voice note", f"{data['voice_note']['duration_sec'] or '?'} s" if "voice_note" in data else "—")
-        c[1].metric("RFP pages", data["rfp"]["pages"] if "rfp" in data else "—")
+        c[0].metric("Voice note", f"{data['voice_note'].get('duration_sec') or '?'} s" if "voice_note" in data else "—")
+        c[1].metric("RFP pages", data["rfp"].get("pages", "?") if "rfp" in data else "—")
         c[2].metric("Personal details masked", sum(pii.values()))
         if pii:
             st.caption("Masked: " + ", ".join(f"{v} × {k}" for k, v in pii.items()))
@@ -33,7 +33,7 @@ def render_intake(lead_id: str) -> None:
         with tabs[0]:
             if "voice_note" in data:
                 try:
-                    st.audio(load_audio(data["voice_note"]["source"]))
+                    st.audio(load_audio(data["voice_note"].get("source", "")))
                 except Exception:  # noqa: BLE001
                     st.caption("Audio file not available.")
                 st.markdown("**Transcript (masked)**")

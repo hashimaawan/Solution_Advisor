@@ -16,6 +16,9 @@ LEADS_TABLE = os.getenv("LEADS_TABLE", "advisor_leads")
 EVENTS_TABLE = os.getenv("EVENTS_TABLE", "advisor_events")
 REVIEWER_PASSWORD = os.getenv("REVIEWER_PASSWORD", "")
 
+HAIKU_MODEL_ID = os.getenv("HAIKU_MODEL_ID", "")
+SONNET_MODEL_ID = os.getenv("SONNET_MODEL_ID", "")
+
 GUARDRAIL_ID = os.getenv("GUARDRAIL_ID", "")
 GUARDRAIL_VERSION = os.getenv("GUARDRAIL_VERSION", "1")
 AUTO_RUN = os.getenv("AUTO_RUN", "true").lower() in ("1", "true", "yes")
