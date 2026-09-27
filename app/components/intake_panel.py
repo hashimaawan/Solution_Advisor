@@ -2,6 +2,7 @@
 import streamlit as st
 
 from services import artifacts
+from components.text import md
 from services.aws import OUTPUTS_BUCKET
 
 
@@ -37,12 +38,12 @@ def render_intake(lead_id: str) -> None:
                 except Exception:  # noqa: BLE001
                     st.caption("Audio file not available.")
                 st.markdown("**Transcript (masked)**")
-                st.write(data["voice_note"]["text"])
+                st.markdown(md(data["voice_note"]["text"]))
             else:
                 st.caption("No voice note.")
         with tabs[1]:
             if "description" in data:
-                st.write(data["description"]["text"])
+                st.markdown(md(data["description"]["text"]))
             else:
                 st.caption("No typed description.")
         with tabs[2]:

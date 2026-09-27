@@ -2,6 +2,7 @@
 import streamlit as st
 
 from services import artifacts
+from components.text import md
 from services.aws import OUTPUTS_BUCKET
 
 
@@ -17,7 +18,7 @@ def render_requirements(lead_id: str) -> None:
         if data is None:
             st.caption("Not analysed yet.")
             return
-        st.write(data.get("summary", ""))
+        st.markdown(md(data.get("summary", "")))
         u = data.get("usage", {})
         st.caption(f"Claude Haiku 4.5 · {u.get('inputTokens', 0)} input / {u.get('outputTokens', 0)} output tokens")
         st.markdown("**Requirements** (what it must do)")
@@ -27,13 +28,14 @@ def render_requirements(lead_id: str) -> None:
         st.dataframe([{"ID": c["id"], "Constraint": c["text"], "Severity": c["severity"], "Source": c["source"]}
                       for c in data["constraints"]], hide_index=True, width="stretch")
         for k in data.get("conflicts", []):
-            res = f" → **resolved: {k['resolution']}**" if k.get("resolution") else ""
-            st.warning(f"**{k['id']} (affects {k['ref']})** — {k['summary']}  \n{k['source_a']}  vs  {k['source_b']}{res}")
+            res = f" → **resolved: {md(k['resolution'])}**" if k.get("resolution") else ""
+            st.warning(f"**{k['id']} (affects {k['ref']})** — {md(k['summary'])}  \n"
+                       f"{md(k['source_a'])}  vs  {md(k['source_b'])}{res}")
         if data.get("unknowns"):
             st.markdown("**Unknowns**")
             for x in data["unknowns"]:
-                ans = f" → **{x['answer']}**" if x.get("answer") else ""
-                st.markdown(f"- **{x['id']}** {x['text']} — *{x['why']}*{ans}")
+                ans = f" → **{md(x['answer'])}**" if x.get("answer") else ""
+                st.markdown(f"- **{x['id']}** {md(x['text'])} — *{md(x['why'])}*{ans}")
 
 
 def render_answers(lead_id: str, status: str) -> None:
