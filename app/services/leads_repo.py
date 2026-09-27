@@ -52,6 +52,22 @@ def update_status(lead_id: str, status: str) -> None:
     )
 
 
+def update_fields(lead_id: str, **fields) -> None:
+    """Set extra attributes on a lead, e.g. lead_score=88, lead_rating='HOT'."""
+    if not fields:
+        return
+    names = {f"#f{i}": k for i, k in enumerate(fields)}
+    values = {f":v{i}": v for i, v in enumerate(fields.values())}
+    expr = ", ".join(f"#f{i} = :v{i}" for i in range(len(fields)))
+    table(LEADS_TABLE).update_item(
+        Key={"lead_id": lead_id},
+        UpdateExpression=f"SET {expr}, updated = :u",
+        ConditionExpression="attribute_exists(lead_id)",
+        ExpressionAttributeNames=names,
+        ExpressionAttributeValues={**values, ":u": now_iso()},
+    )
+
+
 def list_leads() -> list[dict]:
     """Scan is fine at capstone scale (tens of leads). Never returns contact details."""
     resp = table(LEADS_TABLE).scan()

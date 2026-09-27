@@ -9,13 +9,13 @@ Pipeline so far:
 import threading
 import traceback
 
-from backend import cost_estimator, critic, intake, requirements_analyst, solutions_architect
+from backend import cost_estimator, critic, intake, offering_matcher, requirements_analyst, solutions_architect
 
 MAX_CRITIC_ROUNDS = 2
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
 from services.events_repo import emit_event
-from services.leads_repo import get_lead, update_status
+from services.leads_repo import get_lead, update_fields, update_status
 
 
 def key(lead_id: str, name: str) -> str:
@@ -133,10 +133,11 @@ def resume_after_answers(lead_id: str, answers: dict) -> dict:
 
 
 def continue_after_requirements(lead_id: str) -> None:
-    """Everything after the requirements are final. Features 8-10 will extend this."""
+    """Everything after the requirements are final. Features 9-10 will extend this."""
     run_architecture(lead_id)
     run_cost(lead_id)
     run_review_loop(lead_id)
+    run_offers(lead_id)
 
 
 # ---------------- Feature 5B: Solutions Architect ----------------
@@ -259,6 +260,32 @@ def run_review_loop(lead_id: str) -> dict:
                f"Round limit ({MAX_CRITIC_ROUNDS}) reached — open findings go to the human reviewer", level="warn")
     update_status(lead_id, "CRITIC_OPEN_ISSUES")
     return result
+
+
+# ---------------- Feature 8: Offering Matcher + lead score ----------------
+def run_offers(lead_id: str) -> dict:
+    reqs, arch, cost = load(lead_id, "requirements_final.json"), load(lead_id, "architecture.json"), load(lead_id, "cost.json")
+    if not (reqs and arch and cost):
+        raise RuntimeError("requirements_final / architecture / cost not found — run the earlier stages first")
+    crit = load(lead_id, "critic.json")
+    form = (load(lead_id, "intake.json") or {}).get("form", {})
+    status_before = (get_lead(lead_id) or {}).get("status")
+    update_status(lead_id, "PROCESSING")
+    emit_event(lead_id, "Offering Matcher", "offers", "Matching services from the catalog + scoring the lead (Claude Haiku 4.5)…",
+               kind="start")
+    offers, usage = offering_matcher.match(reqs, arch, cost, crit, form)
+    offers.update(usage=usage, design_version=arch.get("version"), critic_status=status_before)
+    version = _next_version(lead_id, "offers")
+    save(lead_id, f"offers_v{version}.json", offers)
+    uri = save(lead_id, "offers.json", offers)
+    ls = offers["lead_score"]
+    update_fields(lead_id, lead_score=ls["total"], lead_rating=ls["rating"])
+    recs = " → ".join(f"{o['id']} {o['offering']}" for o in offers["recommended_offerings"]) or "none"
+    emit_event(lead_id, "Offering Matcher", "offers",
+               f"Recommended: {recs} · Lead {ls['rating']} {ls['total']}/100 · {usage['inputTokens']}/{usage['outputTokens']} tokens",
+               level="success", artifact=uri)
+    update_status(lead_id, "OFFERS_DONE")
+    return offers
 
 
 # ---------------- background runners ----------------
