@@ -9,3 +9,31 @@ kb_docs/
 
 # local AWS Price List cache
 pricing_cache/
+
+# AgentCore CLI project (generated; rebuilt by scripts/build_runtime.py)
+agentcore_app/**/app/*/backend/
+agentcore_app/**/app/*/services/
+agentcore_app/**/runtime.env
+
+
+# ---- AgentCore CLI project: keep config + cdk source, ignore generated/heavy files ----
+agentcore_app/**/.venv/
+agentcore_app/**/node_modules/
+agentcore_app/**/cdk.out/
+agentcore_app/**/agentcore/.cli/
+agentcore_app/**/agentcore/.cache/
+agentcore_app/**/agentcore/.env.local
+agentcore_app/**/app/*/backend/
+agentcore_app/**/app/*/services/
+agentcore_app/**/app/*/catalog/
+agentcore_app/**/app/*/pricing/
+agentcore_app/**/app/*/runtime.env
+agentcore_app/**/app/*/main.py
+agentcore_app/**/app/*/model/
+agentcore_app/**/app/*/mcp_client/
+agentcore_app/**/app/*/skills/
+agentcore_app/**/agentcore/Advisor/
+agentcore_app/**/agentcore/cdk/dist/
+agentcore_app/**/agentcore/cdk/cdk.out/
+agentcore_app/**/agentcore/cdk/node_modules/
+agentcore_app/**/agentcore/*.zip
