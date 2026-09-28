@@ -7,6 +7,7 @@ dim and flash every few seconds.
 import streamlit as st
 
 from components.activity_log import render_log
+from components.brief_panel import render_brief
 from components.cost_panel import render_cost
 from components.critic_panel import render_critic
 from components.offers_panel import rating_badge, render_offers
@@ -32,7 +33,7 @@ if not st.session_state.get("reviewer_authed"):
     st.stop()
 
 top = st.columns([3, 1, 1])
-top[0].caption("Feature 8: leads sorted by score · live activity log · 7 stage panels.")
+top[0].caption("Feature 9: leads sorted by score · live activity log · 8 stage panels · reviewer actions.")
 live = top[1].toggle("Live updates", value=True, help=f"Refresh status and activity every {REFRESH_SECONDS} s")
 if top[2].button("Refresh all"):
     st.cache_data.clear()
@@ -52,6 +53,7 @@ if not leads:
 # Most promising prospects first: by lead score (unscored leads last), then newest
 leads = sorted(leads, key=lambda l: l.get("created", ""), reverse=True)            # newest first…
 leads = sorted(leads, key=lambda l: (l.get("lead_score") is None, -(l.get("lead_score") or 0)))  # …then by score (stable)
+leads = sorted(leads, key=lambda l: l.get("status") != "WAITING_FOR_REVIEW")                  # …waiting for review on top
 rows = [{
     "Lead": l["lead_id"],
     "Score": rating_badge(l.get("lead_rating"), l.get("lead_score")),
@@ -80,9 +82,9 @@ left, right = st.columns([3, 2], gap="large")
 lead = get_lead(selected) or {}
 with left:
     st.subheader("Lead")
-    st.caption("The brief and reviewer actions arrive in Feature 9.")
     for panel, args in ((render_intake, ()), (render_requirements, ()), (render_answers, (lead.get("status", ""),)),
-                        (render_design, ()), (render_cost, ()), (render_critic, ()), (render_offers, ())):
+                        (render_design, ()), (render_cost, ()), (render_critic, ()), (render_offers, ()),
+                        (render_brief, (lead.get("status", ""),))):
         try:
             panel(selected, *args)
         except Exception as ex:  # noqa: BLE001  one broken file must not break the whole console

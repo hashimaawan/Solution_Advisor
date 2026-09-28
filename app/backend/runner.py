@@ -9,7 +9,8 @@ Pipeline so far:
 import threading
 import traceback
 
-from backend import cost_estimator, critic, intake, offering_matcher, requirements_analyst, solutions_architect
+from backend import brief_writer, cost_estimator, critic, intake, offering_matcher, requirements_analyst, solutions_architect, supervisor
+from datetime import datetime, timezone
 
 MAX_CRITIC_ROUNDS = 2
 from services import artifacts
@@ -28,6 +29,24 @@ def load(lead_id: str, name: str) -> dict | None:
 
 def save(lead_id: str, name: str, data: dict) -> str:
     return artifacts.put_json(OUTPUTS_BUCKET, key(lead_id, name), data)
+
+
+def save_text(lead_id: str, name: str, text: str, content_type: str = "text/markdown; charset=utf-8") -> str:
+    return artifacts.upload_bytes(OUTPUTS_BUCKET, key(lead_id, name), text.encode("utf-8"), content_type)
+
+
+def load_text(lead_id: str, name: str) -> str | None:
+    try:
+        return artifacts.get_text(OUTPUTS_BUCKET, key(lead_id, name))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def append_audit(lead_id: str, entry: dict) -> None:
+    """Every human action: who, what, when."""
+    trail = (load(lead_id, "audit.json") or {}).get("entries", [])
+    trail.append({**entry, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")})
+    save(lead_id, "audit.json", {"lead_id": lead_id, "entries": trail})
 
 
 # ---------------- Feature 3: intake ----------------
@@ -124,6 +143,7 @@ def resume_after_answers(lead_id: str, answers: dict) -> dict:
         raise RuntimeError("requirements.json not found")
     save(lead_id, "answers.json", {"lead_id": lead_id, "answers": answers})
     summary = " · ".join(f"{k}: {v}" for k, v in answers.items())
+    append_audit(lead_id, {"step": "CLARIFY_WITH_PROSPECT", "by": "prospect", "action": "answered", "details": answers})
     emit_event(lead_id, "Prospect", "clarify", f"Answered — {summary}", kind="human", level="success")
     update_status(lead_id, "PROCESSING")
     emit_event(lead_id, "Supervisor", "clarify", "Resuming with the prospect's answers", kind="resume")
@@ -133,11 +153,12 @@ def resume_after_answers(lead_id: str, answers: dict) -> dict:
 
 
 def continue_after_requirements(lead_id: str) -> None:
-    """Everything after the requirements are final. Features 9-10 will extend this."""
+    """Everything after the requirements are final: design → cost → critic loop → offers → brief → ⏸ reviewer."""
     run_architecture(lead_id)
     run_cost(lead_id)
     run_review_loop(lead_id)
     run_offers(lead_id)
+    run_brief(lead_id)
 
 
 # ---------------- Feature 5B: Solutions Architect ----------------
@@ -181,7 +202,7 @@ def run_architecture(lead_id: str, previous: dict | None = None, feedback: str |
 
 
 # ---------------- Feature 6: Cost Estimator ----------------
-def run_cost(lead_id: str) -> dict:
+def run_cost(lead_id: str, note: str | None = None) -> dict:
     arch = load(lead_id, "architecture.json")
     reqs = load(lead_id, "requirements_final.json")
     if arch is None or reqs is None:
@@ -197,7 +218,7 @@ def run_cost(lead_id: str) -> dict:
     def on_download(code):
         emit_event(lead_id, "Cost Estimator", "cost", f"⏳ Downloading AWS price list for {code} (first time; cached 7 days)…")
 
-    cost, usage = cost_estimator.estimate(arch, reqs, on_search=on_search, on_download=on_download)
+    cost, usage = cost_estimator.estimate(arch, reqs, on_search=on_search, on_download=on_download, note=note)
     cost.update(version=version, usage=usage)
     save(lead_id, f"cost_v{version}.json", cost)
     uri = save(lead_id, "cost.json", cost)
@@ -263,7 +284,7 @@ def run_review_loop(lead_id: str) -> dict:
 
 
 # ---------------- Feature 8: Offering Matcher + lead score ----------------
-def run_offers(lead_id: str) -> dict:
+def run_offers(lead_id: str, note: str | None = None) -> dict:
     reqs, arch, cost = load(lead_id, "requirements_final.json"), load(lead_id, "architecture.json"), load(lead_id, "cost.json")
     if not (reqs and arch and cost):
         raise RuntimeError("requirements_final / architecture / cost not found — run the earlier stages first")
@@ -273,7 +294,8 @@ def run_offers(lead_id: str) -> dict:
     update_status(lead_id, "PROCESSING")
     emit_event(lead_id, "Offering Matcher", "offers", "Matching services from the catalog + scoring the lead (Claude Haiku 4.5)…",
                kind="start")
-    offers, usage = offering_matcher.match(reqs, arch, cost, crit, form)
+    hold_back = (load(lead_id, "hold_back.json") or {}).get("offerings", {})
+    offers, usage = offering_matcher.match(reqs, arch, cost, crit, form, note=note, hold_back=hold_back)
     offers.update(usage=usage, design_version=arch.get("version"), critic_status=status_before)
     version = _next_version(lead_id, "offers")
     save(lead_id, f"offers_v{version}.json", offers)
@@ -286,6 +308,95 @@ def run_offers(lead_id: str) -> dict:
                level="success", artifact=uri)
     update_status(lead_id, "OFFERS_DONE")
     return offers
+
+
+# ---------------- Feature 9: Brief Writer + reviewer actions ----------------
+def run_brief(lead_id: str, note: str | None = None) -> dict:
+    reqs, arch, cost, offers = (load(lead_id, n) for n in ("requirements_final.json", "architecture.json", "cost.json", "offers.json"))
+    if not (reqs and arch and cost and offers):
+        raise RuntimeError("requirements_final / architecture / cost / offers not found — run the earlier stages first")
+    crit = load(lead_id, "critic.json")
+    lead = get_lead(lead_id) or {}  # contact details are NOT included
+    company = lead.get("company", "your company")
+    update_status(lead_id, "PROCESSING")
+    emit_event(lead_id, "Brief Writer", "brief", "Writing the solution brief (Claude Haiku 4.5)…", kind="start")
+    sections, usage = brief_writer.write(company, reqs, arch, offers, crit, note)
+    catalog = {o["id"]: o for o in offering_matcher.load_catalog()}
+    md = brief_writer.render_brief(company, sections, cost, arch, offers, catalog)
+    version = _next_version(lead_id, "brief")
+    save(lead_id, f"brief_v{version}.json", {"version": version, "source": "writer", "note": note, "sections": sections,
+                                               "usage": usage, "design_version": arch.get("version")})
+    save_text(lead_id, f"solution-brief_v{version}.md", md)
+    uri = save_text(lead_id, "solution-brief.md", md)
+    save_text(lead_id, "lead-summary.md", brief_writer.lead_summary(lead, reqs, arch, cost, crit, offers))
+    save_text(lead_id, "cost-range.csv", brief_writer.cost_csv(cost), "text/csv; charset=utf-8")
+    save_text(lead_id, "architecture.mmd", arch.get("mermaid", ""), "text/plain; charset=utf-8")
+    emit_event(lead_id, "Brief Writer", "brief", f"Brief v{version} ready · {len(md.split())} words · "
+               f"{usage['inputTokens']}/{usage['outputTokens']} tokens", level="success", artifact=uri)
+    emit_event(lead_id, "Supervisor", "review", "Waiting for the reviewer…", kind="pause")
+    update_status(lead_id, "WAITING_FOR_REVIEW")
+    return {"version": version, "markdown": md}
+
+
+def review_decision(lead_id: str, decision: str, reviewer: str, feedback: str | None = None,
+                    edited_md: str | None = None) -> dict:
+    """The human reviewer's action. decision: approve | edit | request_changes."""
+    if decision == "approve":
+        md = load_text(lead_id, "solution-brief.md") or ""
+        save_text(lead_id, "solution-brief-final.md", md)
+        append_audit(lead_id, {"step": "SA_REVIEW", "by": reviewer, "action": "approved"})
+        emit_event(lead_id, "Reviewer", "review", f"Approved by {reviewer}", kind="human", level="success")
+        update_status(lead_id, "APPROVED")
+        return {"decision": "approve"}
+
+    if decision == "edit":
+        version = _next_version(lead_id, "brief")
+        save(lead_id, f"brief_v{version}.json", {"version": version, "source": f"edited by {reviewer}"})
+        save_text(lead_id, f"solution-brief_v{version}.md", edited_md or "")
+        save_text(lead_id, "solution-brief.md", edited_md or "")
+        append_audit(lead_id, {"step": "SA_REVIEW", "by": reviewer, "action": "edited", "details": f"brief v{version}"})
+        emit_event(lead_id, "Reviewer", "review", f"Brief edited by {reviewer} → v{version} (no agents re-run)",
+                   kind="human", level="success")
+        update_status(lead_id, "WAITING_FOR_REVIEW")
+        return {"decision": "edit", "version": version}
+
+    if decision != "request_changes" or not feedback:
+        raise ValueError("request_changes needs feedback")
+    append_audit(lead_id, {"step": "SA_REVIEW", "by": reviewer, "action": "requested changes", "details": feedback})
+    emit_event(lead_id, "Reviewer", "review", f"Requested changes: {feedback}", kind="human", level="warn")
+    update_status(lead_id, "PROCESSING")
+    plan, usage = supervisor.plan(feedback, load(lead_id, "offers.json"))
+    plan.update(feedback=feedback, reviewer=reviewer, usage=usage)
+    save(lead_id, f"review_plan_v{_next_version(lead_id, 'review_plan')}.json", plan)
+    emit_event(lead_id, "Supervisor", "review",
+               f"Restart from '{plan['restart_from']}' (confidence {plan['confidence']:.2f}) → re-run: {' → '.join(plan['rerun'])} · {plan['reason']}",
+               kind="resume")
+    if plan["hold_back_offering_ids"]:
+        hb = load(lead_id, "hold_back.json") or {"offerings": {}}
+        for oid in plan["hold_back_offering_ids"]:
+            hb["offerings"][oid] = f"Reviewer: {feedback}"
+        save(lead_id, "hold_back.json", hb)
+    note = plan["instructions"]
+    start = plan["restart_from"]
+    if start == "requirements":
+        run_requirements(lead_id)            # asks the prospect again; the chain continues after their answers
+    elif start == "architecture":
+        run_architecture(lead_id, previous=load(lead_id, "architecture.json"), feedback=f"Human reviewer: {note}")
+        run_cost(lead_id)
+        run_review_loop(lead_id)
+        run_offers(lead_id)
+        run_brief(lead_id, note)
+    elif start == "cost":
+        run_cost(lead_id, note)
+        run_review_loop(lead_id)
+        run_offers(lead_id)
+        run_brief(lead_id, note)
+    elif start == "offers":
+        run_offers(lead_id, note)
+        run_brief(lead_id, note)
+    else:
+        run_brief(lead_id, note)
+    return plan
 
 
 # ---------------- background runners ----------------
@@ -309,6 +420,11 @@ def run_pipeline(lead_id: str) -> None:
 
 def start_in_background(lead_id: str) -> None:
     threading.Thread(target=_safe, args=(run_pipeline, lead_id), daemon=True, name=f"pipeline-{lead_id}").start()
+
+
+def review_in_background(lead_id: str, decision: str, reviewer: str, feedback: str | None = None) -> None:
+    threading.Thread(target=_safe, args=(review_decision, lead_id, decision, reviewer, feedback), daemon=True,
+                     name=f"review-{lead_id}").start()
 
 
 def resume_in_background(lead_id: str, answers: dict) -> None:

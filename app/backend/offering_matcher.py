@@ -57,7 +57,8 @@ Think like a good salesperson who wants the customer to succeed: recommend a sen
 - Never invent facts about the customer."""
 
 
-def build_prompt(reqs: dict, arch: dict, cost: dict, critic: dict | None, form: dict, catalog: list[dict]) -> str:
+def build_prompt(reqs: dict, arch: dict, cost: dict, critic: dict | None, form: dict, catalog: list[dict],
+                 note: str | None = None) -> str:
     L = ["## Customer (form)"] + [f"- {k}: {v}" for k, v in form.items() if v]
     L += ["", "## Summary of needs", reqs.get("summary", "")]
     L += [f"- {c['id']}: {c['text']}" for c in reqs.get("constraints", [])]
@@ -70,6 +71,8 @@ def build_prompt(reqs: dict, arch: dict, cost: dict, critic: dict | None, form: 
     L += ["", "## Catalog"]
     L += [f"- {o['id']} {o['name']}: {o['what_it_is']}. Best when: {o['best_when']}. Not when: {o['not_when']}. "
           f"Price: {o['typical_price']}. Duration: {o['duration']}." for o in catalog]
+    if note:
+        L += ["", "## Reviewer instruction (must follow)", note]
     return "\n".join(L)
 
 
@@ -109,8 +112,22 @@ def score(raw: dict, catalog: list[dict]) -> dict:
             "next_step": raw.get("next_step", "")}
 
 
-def match(reqs: dict, arch: dict, cost: dict, critic: dict | None, form: dict) -> tuple[dict, dict]:
+def apply_hold_back(result: dict, hold_back: dict[str, str]) -> dict:
+    """Reviewer said 'not now' for these IDs: code removes them from the recommendations (the AI can't overrule)."""
+    if not hold_back:
+        return result
+    kept = [r for r in result["recommended_offerings"] if r["id"] not in hold_back]
+    for rank, r in enumerate(kept, 1):
+        r["rank"] = rank
+    result["held_back"] = [{"id": oid, "reason": reason} for oid, reason in hold_back.items()
+                           if any(o["id"] == oid for o in result["offering_scores"])]
+    result["recommended_offerings"] = kept
+    return result
+
+
+def match(reqs: dict, arch: dict, cost: dict, critic: dict | None, form: dict, note: str | None = None,
+          hold_back: dict[str, str] | None = None) -> tuple[dict, dict]:
     catalog = load_catalog()
-    out, usage = run_structured(SYSTEM_PROMPT, build_prompt(reqs, arch, cost, critic, form, catalog), MatchResult,
+    out, usage = run_structured(SYSTEM_PROMPT, build_prompt(reqs, arch, cost, critic, form, catalog, note), MatchResult,
                                 HAIKU_MODEL_ID, max_tokens=3000)
-    return score(out.model_dump(), catalog), usage
+    return apply_hold_back(score(out.model_dump(), catalog), hold_back or {}), usage

@@ -5,6 +5,7 @@ Saves time and money: e.g. testing the Architect doesn't repeat Transcribe, Text
     python scripts\\run_from.py --lead no-xxxx --from cost             (re-price only, cheapest)
     python scripts\\run_from.py --lead no-xxxx --from critic           (review the latest design; may revise up to v+1)
     python scripts\\run_from.py --lead no-xxxx --from offers           (recommendations + lead score only)
+    python scripts\\run_from.py --lead no-xxxx --from brief            (write the brief -> WAITING_FOR_REVIEW)
     python scripts\\run_from.py --lead no-xxxx --from requirements     (asks the prospect again)
     python scripts\\run_from.py --lead no-xxxx --from intake           (full run, like a new submission)
 """
@@ -23,6 +24,7 @@ STAGES = {
     "cost": runner.run_cost,                              # re-price the latest design only
     "critic": runner.run_review_loop,                     # critic loop on the latest design + cost
     "offers": runner.run_offers,                          # offering matcher + lead score only (about 1 cent)
+    "brief": runner.run_brief,                            # rewrite the brief only (about 1 cent) -> waits for reviewer
 }
 
 ap = argparse.ArgumentParser()

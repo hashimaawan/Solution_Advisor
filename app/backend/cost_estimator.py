@@ -65,7 +65,7 @@ Rules:
 6. budget_usd: read the budget constraint and the customer's answers (answers override the documents)."""
 
 
-def build_prompt(arch: dict, reqs: dict) -> str:
+def build_prompt(arch: dict, reqs: dict, note: str | None = None) -> str:
     lines = [f"Customer region: {arch.get('region')}", "", "## Bill of materials"]
     for b in arch.get("bill_of_materials", []):
         lines.append(f"- line {b['line']}: {b['aws_service']} · {b['item']} · unit: {b['unit']} · qty formula: {b['qty_formula']}")
@@ -75,6 +75,8 @@ def build_prompt(arch: dict, reqs: dict) -> str:
     lines += [f"- {c['id']}: {c['text']}" for c in reqs.get("constraints", [])]
     lines += [f"- conflict {k['id']} resolved as: {k.get('resolution')}" for k in reqs.get("conflicts", [])]
     lines += [f"- answer: {a['question']} -> {a['answer']}" for a in reqs.get("prospect_answers", [])]
+    if note:
+        lines += ["", "## Reviewer instruction (must follow)", note]
     return "\n".join(lines)
 
 
@@ -172,13 +174,13 @@ def compute(arch: dict, mapping: dict, book: PriceBook) -> dict:
     }
 
 
-def estimate(arch: dict, reqs: dict, on_search=None, on_download=None) -> tuple[dict, dict]:
+def estimate(arch: dict, reqs: dict, on_search=None, on_download=None, note: str | None = None) -> tuple[dict, dict]:
     from strands import tool  # imported here so tests can run without Strands
 
     book = PriceBook(arch.get("region") or "us-east-1", on_download=on_download)
     searches: list = []
     tools = [tool(t) for t in make_tools(book, searches, on_search)]
-    out, usage = run_structured(SYSTEM_PROMPT, build_prompt(arch, reqs), CostMapping, HAIKU_MODEL_ID,
+    out, usage = run_structured(SYSTEM_PROMPT, build_prompt(arch, reqs, note), CostMapping, HAIKU_MODEL_ID,
                                 max_tokens=6000, tools=tools)
     mapping = out.model_dump()
     result = compute(arch, mapping, book)

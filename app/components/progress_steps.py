@@ -28,7 +28,7 @@ DEV_STOPS = {"INTAKE_DONE": (1, "intake"), "REQUIREMENTS_DONE": (2, "requirement
 
 def current_step(events: list[dict], status: str) -> int:
     """-1 = not started. 5 = all done."""
-    if status == "BRIEF_SENT":
+    if status in ("BRIEF_SENT", "APPROVED"):
         return 5
     if status == "WAITING_FOR_REVIEW":
         return 4
@@ -57,3 +57,6 @@ def render_progress(events: list[dict], status: str) -> None:
                    "Later features continue from here.")
     if status == "WAITING_FOR_REVIEW":
         st.info("Your estimate is ready and is being checked by one of our solutions architects.")
+    if status == "APPROVED":
+        st.success("Your estimate has been approved by our solutions architect and will be emailed to you shortly.")
+        st.caption("Developer note: sending by email arrives in Feature 10.")
