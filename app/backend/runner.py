@@ -9,7 +9,7 @@ Pipeline so far:
 import threading
 import traceback
 
-from backend import brief_writer, cost_estimator, critic, intake, offering_matcher, requirements_analyst, solutions_architect, supervisor
+from backend import brief_writer, mailer, cost_estimator, critic, intake, offering_matcher, requirements_analyst, solutions_architect, supervisor
 from datetime import datetime, timezone
 
 MAX_CRITIC_ROUNDS = 2
@@ -347,7 +347,7 @@ def review_decision(lead_id: str, decision: str, reviewer: str, feedback: str | 
         append_audit(lead_id, {"step": "SA_REVIEW", "by": reviewer, "action": "approved"})
         emit_event(lead_id, "Reviewer", "review", f"Approved by {reviewer}", kind="human", level="success")
         update_status(lead_id, "APPROVED")
-        return {"decision": "approve"}
+        return {"decision": "approve", **send_brief(lead_id)}
 
     if decision == "edit":
         version = _next_version(lead_id, "brief")
@@ -359,6 +359,9 @@ def review_decision(lead_id: str, decision: str, reviewer: str, feedback: str | 
                    kind="human", level="success")
         update_status(lead_id, "WAITING_FOR_REVIEW")
         return {"decision": "edit", "version": version}
+
+    if decision == "resend":
+        return send_brief(lead_id)
 
     if decision != "request_changes" or not feedback:
         raise ValueError("request_changes needs feedback")
@@ -420,6 +423,32 @@ def run_pipeline(lead_id: str) -> None:
 
 def start_in_background(lead_id: str) -> None:
     threading.Thread(target=_safe, args=(run_pipeline, lead_id), daemon=True, name=f"pipeline-{lead_id}").start()
+
+
+# ---------------- Feature 10: send by email ----------------
+def send_brief(lead_id: str) -> dict:
+    """Email the approved brief. Never raises: a failure becomes SEND_FAILED + an error event (retry from the console)."""
+    lead = get_lead(lead_id, include_contact=True) or {}   # the ONLY place contact details are read
+    to = lead.get("contact_email", "")
+    masked = mailer.mask_email(to)
+    md = load_text(lead_id, "solution-brief-final.md")
+    try:
+        if not to or not md:
+            raise RuntimeError("missing contact email or approved brief")
+        first = (lead.get("contact_name") or "").split(" ")[0]
+        subject, html, text = mailer.build_email(lead.get("company", ""), first, md)
+        emit_event(lead_id, "Mailer", "send", f"Sending the brief to {masked} (Amazon SES)…", kind="start")
+        message_id = mailer.send(to, subject, html, text)
+    except Exception as ex:  # noqa: BLE001
+        emit_event(lead_id, "Mailer", "send", f"Send failed: {type(ex).__name__}: {ex}", kind="error", level="error")
+        update_status(lead_id, "SEND_FAILED")
+        return {"sent": False, "error": str(ex)}
+    sent_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    update_fields(lead_id, sent_at=sent_at, ses_message_id=message_id)
+    append_audit(lead_id, {"step": "SEND", "by": "system", "action": "emailed brief", "details": f"to {masked} · SES {message_id}"})
+    emit_event(lead_id, "Mailer", "send", f"Brief emailed to {masked} · SES message {message_id}", level="success")
+    update_status(lead_id, "BRIEF_SENT")
+    return {"sent": True, "message_id": message_id, "to": masked}
 
 
 def review_in_background(lead_id: str, decision: str, reviewer: str, feedback: str | None = None) -> None:

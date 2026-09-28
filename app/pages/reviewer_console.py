@@ -33,7 +33,7 @@ if not st.session_state.get("reviewer_authed"):
     st.stop()
 
 top = st.columns([3, 1, 1])
-top[0].caption("Feature 9: leads sorted by score · live activity log · 8 stage panels · reviewer actions.")
+top[0].caption("Feature 10: leads sorted by score · live log · 8 stage panels · reviewer actions · email.")
 live = top[1].toggle("Live updates", value=True, help=f"Refresh status and activity every {REFRESH_SECONDS} s")
 if top[2].button("Refresh all"):
     st.cache_data.clear()

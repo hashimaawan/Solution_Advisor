@@ -25,6 +25,7 @@ STAGES = {
     "critic": runner.run_review_loop,                     # critic loop on the latest design + cost
     "offers": runner.run_offers,                          # offering matcher + lead score only (about 1 cent)
     "brief": runner.run_brief,                            # rewrite the brief only (about 1 cent) -> waits for reviewer
+    "send": runner.send_brief,                            # email the APPROVED brief (after the reviewer approved)
 }
 
 ap = argparse.ArgumentParser()

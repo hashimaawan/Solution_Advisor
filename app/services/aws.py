@@ -22,6 +22,9 @@ SONNET_MODEL_ID = os.getenv("SONNET_MODEL_ID", "")
 KB_BUCKET = os.getenv("KB_BUCKET", "")
 KB_ID = os.getenv("KB_ID", "")
 
+SES_SENDER = os.getenv("SES_SENDER", "")
+BOOKING_URL = os.getenv("BOOKING_URL", "#")
+
 GUARDRAIL_ID = os.getenv("GUARDRAIL_ID", "")
 GUARDRAIL_VERSION = os.getenv("GUARDRAIL_VERSION", "1")
 AUTO_RUN = os.getenv("AUTO_RUN", "true").lower() in ("1", "true", "yes")

@@ -4,10 +4,11 @@ import re
 import streamlit as st
 
 from components.event_feed import fetch_events
+from components.brief_panel import preview
 from components.progress_steps import render_progress
 from services.artifacts import upload_bytes, upload_text
-from backend.runner import load, resume_in_background, start_in_background
-from services.aws import AUTO_RUN, INPUTS_BUCKET
+from backend.runner import load, load_text, resume_in_background, start_in_background
+from services.aws import AUTO_RUN, BOOKING_URL, INPUTS_BUCKET
 from services.leads_repo import create_lead, get_lead, new_lead_id, update_status
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -109,6 +110,15 @@ if "lead_id" in st.session_state:
     if lead.get("status") == "WAITING_FOR_PROSPECT":
         st.success(f"Thanks{', ' + first if first else ''} — we've read your request.")
         questions_view(lead_id)
+    elif lead.get("status") == "BRIEF_SENT":
+        from backend.mailer import mask_email
+        st.success(f"Your estimate is on its way to {mask_email(lead.get('contact_email', ''))}.")
+        st.caption(f"Reference: {lead_id} · sent {lead.get('sent_at', '')}")
+        final = load_text(lead_id, "solution-brief-final.md")
+        if final:
+            with st.container(border=True):
+                preview(final)
+        st.link_button("Book your free Discovery Workshop", BOOKING_URL, type="primary")
     else:
         st.success(f"Thanks{', ' + first if first else ''} — we're working on your estimate.")
         st.caption(f"Reference: {lead_id}")
