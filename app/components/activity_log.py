@@ -1,24 +1,30 @@
-"""Technical activity log for the reviewer console."""
+"""Activity timeline for the reviewer console."""
 import streamlit as st
 
-ICONS = {"info": "•", "success": "✅", "warn": "⚠️", "error": "❌"}
-KIND_ICONS = {"pause": "⏸", "resume": "▶", "human": "👤"}
-COLORS = {"success": "green", "warn": "orange", "error": "red"}
+from components.ui import esc
+
+from datetime import datetime
+
+DOT = {"info": "#CBD5E1", "success": "#0F766E", "warn": "#D97706", "error": "#DC2626"}
+KIND_LABEL = {"pause": "Paused · ", "resume": "Resumed · ", "human": "", "start": ""}
 
 
-def _elapsed(ms: int, start_ms: int) -> str:
-    s = max(0, (ms - start_ms) // 1000)
-    return f"{s // 60:02d}:{s % 60:02d}"
+def _clock(ms: int) -> str:
+    """Time of day on this machine (events of one lead can span days, so elapsed minutes get confusing)."""
+    return datetime.fromtimestamp(ms / 1000).strftime("%H:%M:%S")
 
 
 def render_log(events: list[dict]) -> None:
     if not events:
         st.caption("No activity yet for this lead.")
         return
-    start = events[0].get("ms", 0)
+    rows = []
     for e in events:
-        icon = KIND_ICONS.get(e.get("kind")) or ICONS.get(e.get("level"), "•")
-        msg = str(e.get("message", "")).replace("$", "\\$").replace("[", "(").replace("]", ")")  # $ would start LaTeX
-        text = f"`{_elapsed(e.get('ms', start), start)}` {icon} **{e.get('agent', '')}** — {msg}"
-        color = COLORS.get(e.get("level"))
-        st.markdown(f":{color}[{text}]" if color else text)
+        level = e.get("level", "info")
+        color = "#475569" if e.get("kind") in ("human", "pause") and level == "info" else DOT.get(level, "#CBD5E1")
+        rows.append(
+            f'<div class="sa-ev {esc(level)}"><span class="dot" style="background:{color}"></span>'
+            f'<span class="tm">{_clock(e.get("ms", 0))}</span>'
+            f'<span><span class="ag">{KIND_LABEL.get(e.get("kind"), "")}{esc(e.get("agent", ""))}</span> '
+            f'<span class="msg">— {esc(e.get("message", ""))}</span></span></div>')
+    st.markdown("".join(rows), unsafe_allow_html=True)

@@ -1,6 +1,8 @@
 """Console stage panel 7 — Offerings & lead score (reads outputs/<lead_id>/offers.json)."""
 import streamlit as st
 
+from components.ui import section
+
 from components.text import md
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
@@ -22,7 +24,7 @@ def _load(lead_id: str) -> dict | None:
 
 def render_offers(lead_id: str) -> None:
     o = _load(lead_id)
-    with st.expander("7 · Offerings & lead score", expanded=o is not None):
+    with section("7 · Offerings & lead score", expanded=o is not None):
         if o is None:
             st.caption("Not matched yet.")
             return

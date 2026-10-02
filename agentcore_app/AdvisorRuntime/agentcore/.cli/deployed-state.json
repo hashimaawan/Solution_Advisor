@@ -1,0 +1,17 @@
+{
+  "targets": {
+    "default": {
+      "resources": {
+        "runtimes": {
+          "Advisor": {
+            "runtimeId": "AdvisorRuntime_Advisor-hXbGAUH05I",
+            "runtimeArn": "arn:aws:bedrock-agentcore:us-east-1:481719141347:runtime/AdvisorRuntime_Advisor-hXbGAUH05I",
+            "roleArn": "arn:aws:iam::481719141347:role/AgentCore-AdvisorRuntime--ApplicationAgentAdvisorRu-Td1op5bVzXLC"
+          }
+        },
+        "stackName": "AgentCore-AdvisorRuntime-default",
+        "deployHash": "4523dc9b1c5aee64"
+      }
+    }
+  }
+}

@@ -31,7 +31,13 @@ STAGES = {
 ap = argparse.ArgumentParser()
 ap.add_argument("--lead", required=True)
 ap.add_argument("--from", dest="stage", required=True, choices=list(STAGES))
+ap.add_argument("--remote", action="store_true", help="run it on AgentCore Runtime instead of this machine")
 args = ap.parse_args()
+if args.remote:
+    from services import runtime_client  # noqa: E402
+    print(runtime_client.from_stage(args.lead, args.stage))
+    print("Started on AgentCore Runtime — watch the console's activity log.")
+    sys.exit()
 print(f"Running {args.lead} from '{args.stage}' — watch the console's activity log…")
 STAGES[args.stage](args.lead)
 print("Done. Status:", runner.get_lead(args.lead).get("status"))

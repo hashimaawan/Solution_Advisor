@@ -2,5 +2,24 @@
 toolbarMode = "minimal"   # hides the Deploy button and developer menu
 
 [theme]
-base = "dark"
-primaryColor = "#FF9900"
+base = "light"
+primaryColor = "#0F766E"              # muted teal accent (buttons, links, active tab)
+backgroundColor = "#F7F7F5"           # warm off-white page
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1E293B"                 # slate
+borderColor = "#E2E2DE"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "0.4rem"
+buttonRadius = "0.35rem"
+headingFontWeights = [650, 600, 600]
+headingFontSizes = ["1.75rem", "1.3rem", "1.1rem"]
+metricValueFontSize = "1.45rem"
+dataframeHeaderBackgroundColor = "#E7F3F1"   # pale teal table headers
+dataframeBorderColor = "#E3ECEA"
+chartCategoricalColors = ["#0F766E", "#475569", "#B45309", "#64748B", "#15803D", "#9F1239"]
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F3F0"
+borderColor = "#E2E2DE"

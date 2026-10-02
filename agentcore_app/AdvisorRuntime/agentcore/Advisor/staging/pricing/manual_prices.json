@@ -1,0 +1,93 @@
+{
+  "_note": "Prices NOT reliably available from the AWS Price List API with a normal region filter. List prices in USD \u2014 VERIFY on the AWS pricing pages (Bedrock, CloudFront, Data Transfer, QuickSight) and update 'verified'.",
+  "prices": [
+    {
+      "id": "M1",
+      "service": "Amazon Bedrock",
+      "description": "Claude Haiku 4.5 input tokens",
+      "unit": "1M tokens",
+      "price_usd": 1.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M2",
+      "service": "Amazon Bedrock",
+      "description": "Claude Haiku 4.5 output tokens",
+      "unit": "1M tokens",
+      "price_usd": 5.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M3",
+      "service": "Amazon Bedrock",
+      "description": "Claude Sonnet 4.x input tokens",
+      "unit": "1M tokens",
+      "price_usd": 3.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M4",
+      "service": "Amazon Bedrock",
+      "description": "Claude Sonnet 4.x output tokens",
+      "unit": "1M tokens",
+      "price_usd": 15.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M5",
+      "service": "Amazon Bedrock",
+      "description": "Titan Text Embeddings V2 input tokens",
+      "unit": "1M tokens",
+      "price_usd": 0.02,
+      "verified": "not yet"
+    },
+    {
+      "id": "M6",
+      "service": "Amazon Bedrock Knowledge Bases (managed)",
+      "description": "Managed KB storage, raw indexed data",
+      "unit": "GB-month",
+      "price_usd": 5.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M7",
+      "service": "Amazon Bedrock Knowledge Bases (managed)",
+      "description": "Managed KB Standard Retrieve calls",
+      "unit": "1K requests",
+      "price_usd": 1.0,
+      "verified": "not yet"
+    },
+    {
+      "id": "M8",
+      "service": "Amazon CloudFront",
+      "description": "CloudFront data transfer out to internet (Europe/US, first 10 TB)",
+      "unit": "GB",
+      "price_usd": 0.085,
+      "verified": "not yet"
+    },
+    {
+      "id": "M9",
+      "service": "Amazon CloudFront",
+      "description": "CloudFront HTTPS requests (Europe/US)",
+      "unit": "10K requests",
+      "price_usd": 0.012,
+      "verified": "not yet"
+    },
+    {
+      "id": "M10",
+      "service": "AWS Data Transfer",
+      "description": "Data transfer out from AWS to internet (first 10 TB, incl. VPN / EC2 / S3 egress)",
+      "unit": "GB",
+      "price_usd": 0.09,
+      "verified": "not yet"
+    },
+    {
+      "id": "M11",
+      "service": "Amazon QuickSight",
+      "description": "QuickSight Reader (per reader per month)",
+      "unit": "reader-month",
+      "price_usd": 3.0,
+      "verified": "not yet - QuickSight pricing changes often"
+    }
+  ]
+}

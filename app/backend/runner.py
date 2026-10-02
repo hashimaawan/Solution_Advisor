@@ -263,13 +263,17 @@ def run_critic(lead_id: str, round_no: int) -> dict:
 
 def run_review_loop(lead_id: str) -> dict:
     """Critic → (revise → cost → critic) … at most MAX_CRITIC_ROUNDS reviews per run.
-    Review numbers continue across re-runs (review 3, 4 … if you re-run), so no file is overwritten."""
+    Review numbers continue across re-runs (review 3, 4 … if you re-run), so no file is overwritten.
+    If the run ends with open issues, the BEST design reviewed in THIS run is kept (it may be an earlier version)."""
     result = None
+    reviewed = []                                   # [{"review": critic result, "cost": cost of that version}] this run
     done_before = _next_version(lead_id, "critic_r") - 1
     first, last = done_before + 1, done_before + MAX_CRITIC_ROUNDS
     for round_no in range(first, last + 1):
         result = run_critic(lead_id, round_no)
+        reviewed.append({"review": result, "cost": load(lead_id, "cost.json") or {}})
         if result["verdict"] == "APPROVE":
+            _mark_in_use(lead_id, result["design_version"], "approved by the Critic")
             emit_event(lead_id, "Supervisor", "critic", f"Design v{result['design_version']} approved by the Critic", level="success")
             update_status(lead_id, "CRITIC_APPROVED")
             return result
@@ -279,8 +283,41 @@ def run_review_loop(lead_id: str) -> dict:
         run_cost(lead_id)
     emit_event(lead_id, "Supervisor", "critic",
                f"Round limit ({MAX_CRITIC_ROUNDS}) reached — open findings go to the human reviewer", level="warn")
+    result = _keep_best_version(lead_id, reviewed) or result
     update_status(lead_id, "CRITIC_OPEN_ISSUES")
     return result
+
+
+def _mark_in_use(lead_id: str, version: int, reason: str) -> None:
+    """Record on architecture.json which version is in use and why (the console shows it)."""
+    arch = load(lead_id, "architecture.json") or {}
+    if arch.get("version") == version:
+        arch["in_use"] = {"version": version, "reason": reason}
+        save(lead_id, "architecture.json", arch)
+
+
+def _keep_best_version(lead_id: str, reviewed: list[dict]) -> dict | None:
+    """Compare the versions reviewed in this run with code (no AI) and restore the best one as the 'latest' files."""
+    if not reviewed:
+        return None
+    latest = reviewed[-1]
+    best = min(reviewed, key=lambda r: critic.version_rank(r["review"], r["cost"]))
+    vb = best["review"]["design_version"]
+    if best is latest:
+        _mark_in_use(lead_id, vb, "latest version (no earlier version in this run was better)")
+        return latest["review"]
+    reason = critic.explain_choice(best, latest)
+    arch = load(lead_id, f"architecture_v{vb}.json")
+    cost = load(lead_id, f"cost_v{vb}.json")
+    if not (arch and cost):                         # files missing: keep what we have rather than mix versions
+        return latest["review"]
+    arch["in_use"] = {"version": vb, "reason": f"kept instead of v{latest['review']['design_version']}: {reason}"}
+    save(lead_id, "architecture.json", arch)
+    save(lead_id, "cost.json", cost)
+    save(lead_id, "critic.json", best["review"])     # architecture, cost and critic must describe the same version
+    emit_event(lead_id, "Supervisor", "critic", f"Kept design v{vb}: {reason}", level="warn",
+               artifact=f"s3://{OUTPUTS_BUCKET}/{key(lead_id, 'architecture.json')}")
+    return best["review"]
 
 
 # ---------------- Feature 8: Offering Matcher + lead score ----------------

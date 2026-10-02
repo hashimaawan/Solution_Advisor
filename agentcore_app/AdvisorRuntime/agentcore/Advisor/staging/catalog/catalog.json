@@ -1,0 +1,23 @@
+{
+  "_note": "The provider's service menu (fictional but realistic). The Offering Matcher recommends from this list only.",
+  "offerings": [
+    {"id": "OF1", "name": "Free Discovery Workshop", "what_it_is": "1-hour session to confirm needs, data, risks and next steps",
+     "best_when": "Any new customer; the design has unproven parts or open questions", "not_when": "The customer has already done a workshop with us",
+     "typical_price": "Free", "duration": "1 hour"},
+    {"id": "OF2", "name": "GenAI Proof of Concept", "what_it_is": "4-week build of a working prototype using the customer's own data",
+     "best_when": "Clear AI use case with risks to test (quality, languages, data readiness)", "not_when": "No AI component, or the idea is still vague",
+     "typical_price": "Fixed fee", "duration": "4 weeks"},
+    {"id": "OF3", "name": "GenAI Production Build", "what_it_is": "Full build, security review and go-live of an AI solution",
+     "best_when": "A proof of concept has succeeded, or the solution is low-risk and well understood", "not_when": "Nothing has been tested yet",
+     "typical_price": "Project fee", "duration": "8-16 weeks"},
+    {"id": "OF4", "name": "Managed AI Operations", "what_it_is": "Monitoring, tuning and support for an AI solution after go-live",
+     "best_when": "An AI solution is already live", "not_when": "Nothing is live yet",
+     "typical_price": "Monthly fee", "duration": "Ongoing"},
+    {"id": "OF5", "name": "Cloud Migration Assessment", "what_it_is": "Assessment and plan to move on-premises systems to AWS",
+     "best_when": "Important systems run on-premises and the customer wants to move them", "not_when": "Everything is already on AWS",
+     "typical_price": "Fixed fee", "duration": "2-4 weeks"},
+    {"id": "OF6", "name": "Cost Optimization Review", "what_it_is": "Review of an existing AWS bill with savings recommendations",
+     "best_when": "The customer already spends significantly on AWS", "not_when": "No existing AWS spend",
+     "typical_price": "Fixed fee", "duration": "1-2 weeks"}
+  ]
+}

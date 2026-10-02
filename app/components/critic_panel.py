@@ -1,6 +1,8 @@
 """Console stage panel 6 — Critic (reads critic_r*.json, cost_v*.json)."""
 import streamlit as st
 
+from components.ui import section
+
 from components.text import md
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
@@ -18,7 +20,7 @@ def _rounds(lead_id: str) -> list[dict]:
 
 def render_critic(lead_id: str) -> None:
     rounds = _rounds(lead_id)
-    with st.expander("6 · Critic", expanded=bool(rounds)):
+    with section("6 · Critic", expanded=bool(rounds)):
         if not rounds:
             st.caption("Not reviewed yet.")
             return

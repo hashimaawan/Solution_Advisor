@@ -29,6 +29,10 @@ GUARDRAIL_ID = os.getenv("GUARDRAIL_ID", "")
 GUARDRAIL_VERSION = os.getenv("GUARDRAIL_VERSION", "1")
 AUTO_RUN = os.getenv("AUTO_RUN", "true").lower() in ("1", "true", "yes")
 
+# Feature 11: where the agents run. 'local' = background thread on this machine; 'agentcore' = AgentCore Runtime
+BACKEND_MODE = os.getenv("BACKEND_MODE", "local").lower()
+AGENT_RUNTIME_ARN = os.getenv("AGENT_RUNTIME_ARN", "")
+
 
 @lru_cache(maxsize=1)
 def session() -> boto3.Session:

@@ -1,6 +1,8 @@
 """Console stage panel 1 — Request & intake (reads outputs/<lead_id>/intake.json)."""
 import streamlit as st
 
+from components.ui import section
+
 from services import artifacts
 from components.text import md
 from services.aws import OUTPUTS_BUCKET
@@ -18,7 +20,7 @@ def load_audio(uri: str) -> bytes:
 
 def render_intake(lead_id: str) -> None:
     data = load_intake(lead_id)
-    with st.expander("1 · Request & intake", expanded=data is not None):
+    with section("1 · Request & intake", expanded=data is not None):
         if data is None:
             st.caption("Not processed yet.")
             return

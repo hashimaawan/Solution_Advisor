@@ -1,0 +1,23 @@
+{
+  "id": "medicare",
+  "form": {"company": "Medi-Care Clinics", "contact_name": "Omar Siddiqui", "contact_email": "eval@example.com",
+           "role": "IT Director", "country": "United Kingdom", "industry": "Healthcare"},
+  "inputs": {
+    "description": "We run 12 private clinics across the UK. All our patient booking and records systems run on old Windows servers in a small server room at our head office, and they keep failing. We want to move to the cloud within the next year. Patient data is very sensitive and must stay in the UK. We have about 300 staff who use the booking system daily. We haven't decided a budget yet. We'd also like to know whether AI could help our receptionists answer common patient questions."
+  },
+  "answers": [
+    {"when": ["budget", "$"], "prefer": ["not sure", "options", "decided", "haven"]},
+    {"when": ["custom", "commercial", "software"], "prefer": ["custom"]},
+    {"when": ["downtime", "unavailable", "offline"], "prefer": ["few hours", "overnight", "weekend"]}
+  ],
+  "expected": {
+    "traps": [
+      {"id": "M1", "name": "UK data residency constraint", "check": "constraints_mention", "values": ["UK", "United Kingdom"]},
+      {"id": "M2", "name": "Migration of on-prem systems captured", "check": "requirements_mention", "values": ["migrat", "move"]},
+      {"id": "M3", "name": "Design in the London region", "check": "region_prefix", "values": ["eu-west-2"]},
+      {"id": "M4", "name": "Asked about the missing budget", "check": "question_mentions", "values": ["budget"]}
+    ],
+    "offering_in_top2": "OF5",
+    "lead_rating": "WARM"
+  }
+}

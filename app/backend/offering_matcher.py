@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 from backend.llm import run_structured
 from services.aws import HAIKU_MODEL_ID
 
-CATALOG_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "catalog", "catalog.json"))
+CATALOG_FILE = os.path.join(os.getenv("ADVISOR_DATA_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")),
+                            "catalog", "catalog.json")
 RECOMMEND_AT = 12            # out of 20
 HOT_AT, WARM_AT = 75, 50     # out of 100
 

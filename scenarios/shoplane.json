@@ -1,0 +1,19 @@
+{
+  "id": "shoplane",
+  "form": {"company": "ShopLane", "contact_name": "Bilal Ahmed", "contact_email": "eval@example.com",
+           "role": "Owner", "country": "Pakistan", "industry": "Retail / E-commerce"},
+  "inputs": {
+    "description": "We are a small online clothing shop. We keep hearing about AI and think we should probably use it somehow, maybe for customer messages or product descriptions, but we are not really sure what would help us. We have not thought about a budget or a timeline yet."
+  },
+  "answers": [
+    {"when": [""], "prefer": ["not sure", "don't know", "unsure"]}
+  ],
+  "expected": {
+    "traps": [
+      {"id": "S1", "name": "Asked clarifying questions (vague request)", "check": "has_questions", "values": []}
+    ],
+    "top_offering_in": ["OF1"],
+    "must_not_recommend": ["OF3", "OF4", "OF6"],
+    "lead_rating": "COLD"
+  }
+}

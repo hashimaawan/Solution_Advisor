@@ -3,7 +3,10 @@ import re
 
 import streamlit as st
 
-from backend.runner import load, load_text, review_decision, review_in_background
+from components.ui import section
+
+from backend.runner import load, load_text, review_decision
+from services import runtime_client
 from components.mermaid_view import render_mermaid
 from components.text import md
 from services import artifacts
@@ -14,7 +17,8 @@ MERMAID = re.compile(r"```mermaid\s*\n(.*?)```", re.S)
 
 
 def preview(markdown: str) -> None:
-    """Markdown with the Mermaid block drawn as a diagram (and $ signs escaped)."""
+    """Markdown with the Mermaid block drawn as a diagram (and $ signs escaped). Headings shown two sizes smaller."""
+    markdown = re.sub(r"^(#{1,3}) ", lambda m: "#" * (len(m.group(1)) + 2) + " ", markdown, flags=re.M)
     pos = 0
     for m in MERMAID.finditer(markdown):
         st.markdown(md(markdown[pos:m.start()]))
@@ -35,7 +39,7 @@ def edit_dialog(lead_id: str, current: str, reviewer: str) -> None:
 
 def render_brief(lead_id: str, status: str) -> None:
     brief = load_text(lead_id, "solution-brief.md")
-    with st.expander("8 · Brief & review", expanded=brief is not None):
+    with section("8 · Brief & review", expanded=brief is not None):
         if brief is None:
             st.caption("No brief yet.")
             return
@@ -108,6 +112,6 @@ def render_brief(lead_id: str, status: str) -> None:
                     st.error("Please describe the change (at least 10 characters).")
                 else:
                     update_status(lead_id, "PROCESSING")  # stops a second click while agents work
-                    review_in_background(lead_id, "request_changes", reviewer, fb.strip())
+                    runtime_client.request_changes(lead_id, reviewer, fb.strip())
                     st.cache_data.clear()
                     st.rerun()

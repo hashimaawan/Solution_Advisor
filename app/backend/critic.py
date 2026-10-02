@@ -118,3 +118,23 @@ def feedback_text(critic: dict) -> str:
     lines = [f"Critic round {critic['round']} verdict: {critic['verdict']}. Fix every blocker and major; fix minors if cheap."]
     lines += [f"- {f['id']} [{f['severity']}] ({f['ref']}): {f['issue']} FIX: {f['fix']}" for f in critic["findings"]]
     return "\n".join(lines)
+
+
+def version_rank(review: dict, cost: dict) -> tuple:
+    """Lower is better. Compared in order: blockers, majors, over budget, unpriced lines, then newer version wins ties."""
+    c = review.get("counts", {})
+    return (c.get("blocker", 0), c.get("major", 0), 0 if cost.get("within_budget") in (True, None) else 1,
+            len(cost.get("unpriced", [])), -int(review.get("design_version") or 0))
+
+
+def explain_choice(best: dict, other: dict) -> str:
+    """One plain sentence: why `best` beats `other` (both = {"review": …, "cost": …})."""
+    rb, ro = best["review"]["counts"], other["review"]["counts"]
+    vb, vo = best["review"]["design_version"], other["review"]["design_version"]
+    if rb["blocker"] != ro["blocker"]:
+        return f"v{vo} had {ro['blocker']} blocker(s) vs {rb['blocker']} for v{vb}"
+    if rb["major"] != ro["major"]:
+        return f"v{vo} had {ro['major']} major finding(s) vs {rb['major']} for v{vb}"
+    if best["cost"].get("within_budget") != other["cost"].get("within_budget"):
+        return f"v{vo} is over budget, v{vb} is within it"
+    return f"v{vo} had {len(other['cost'].get('unpriced', []))} unpriced line(s) vs {len(best['cost'].get('unpriced', []))} for v{vb}"

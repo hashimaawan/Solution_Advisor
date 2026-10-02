@@ -1,6 +1,8 @@
 """Console stage panels 2 (Requirements) and 3 (Prospect answers)."""
 import streamlit as st
 
+from components.ui import section
+
 from services import artifacts
 from components.text import md
 from services.aws import OUTPUTS_BUCKET
@@ -14,7 +16,7 @@ def _load(lead_id: str, name: str) -> dict | None:
 def render_requirements(lead_id: str) -> None:
     final = _load(lead_id, "requirements_final.json")
     data = final or _load(lead_id, "requirements.json")
-    with st.expander("2 · Requirements", expanded=data is not None and final is None):
+    with section("2 · Requirements", expanded=data is not None and final is None):
         if data is None:
             st.caption("Not analysed yet.")
             return
@@ -41,7 +43,7 @@ def render_requirements(lead_id: str) -> None:
 def render_answers(lead_id: str, status: str) -> None:
     reqs = _load(lead_id, "requirements.json")
     final = _load(lead_id, "requirements_final.json")
-    with st.expander("3 · Prospect answers", expanded=status == "WAITING_FOR_PROSPECT" or final is not None):
+    with section("3 · Prospect answers", expanded=status == "WAITING_FOR_PROSPECT" or final is not None):
         if reqs is None:
             st.caption("No questions yet.")
             return

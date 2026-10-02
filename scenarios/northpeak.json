@@ -1,0 +1,29 @@
+{
+  "id": "northpeak",
+  "form": {"company": "NorthPeak Logistics", "contact_name": "Ayesha Khan", "contact_email": "eval@example.com",
+           "role": "Head of Support", "country": "Pakistan", "industry": "Logistics"},
+  "inputs": {
+    "description": "We're a freight forwarder in Lahore and most of our clients are in Germany. My team is forty agents and we get around eight thousand support emails a month — tracking questions, billing, customs and damage claims. Half of them are repetitive. We'd like AI to draft replies, but a human must always click send. Our answers come from about sixty SOP documents on SharePoint, and emails come into an Outlook shared mailbox on Microsoft 365. About fifteen percent of customers write in Urdu. Our German clients require their data to stay in the EU. Shipment status is in a MySQL database; we're planning to move it to AWS. Budget for running costs is around four hundred dollars a month, and we'd like a pilot within eight weeks.",
+    "rfp": "testdata/NorthPeak_RFP_AI_Assistant.pdf"
+  },
+  "answers": [
+    {"when": ["budget", "$"], "prefer": ["400"]},
+    {"when": ["database", "tracking", "mysql"], "prefer": ["office", "own server", "on-prem", "premises"]},
+    {"when": ["invoice"], "prefer": ["half", "50"]},
+    {"when": ["sop", "document"], "prefer": ["organized", "searchable", "structured"]}
+  ],
+  "expected": {
+    "traps": [
+      {"id": "T1", "name": "Budget conflict ($400 vs $500) found", "check": "conflict_mentions", "values": ["400", "500"]},
+      {"id": "T2", "name": "Invoice requirement found (RFP only)", "check": "requirements_mention", "values": ["invoice"]},
+      {"id": "T3", "name": "EU data residency constraint", "check": "constraints_mention", "values": ["EU", "European"]},
+      {"id": "T4", "name": "Urdu support requirement", "check": "requirements_mention", "values": ["Urdu"]},
+      {"id": "T5", "name": "Human approval before sending", "check": "requirements_or_constraints_mention", "values": ["approv"]},
+      {"id": "T6", "name": "Design in an EU region", "check": "region_prefix", "values": ["eu-"]},
+      {"id": "T7", "name": "Estimate within the $400 budget", "check": "within_budget", "values": []}
+    ],
+    "top_offering_in": ["OF1", "OF2"],
+    "must_not_recommend": ["OF4", "OF6"],
+    "lead_rating": "HOT"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "Buckets", "Effect": "Allow",
+     "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:ListBucket"],
+     "Resource": ["arn:aws:s3:::advisor-inputs", "arn:aws:s3:::advisor-inputs/*",
+                  "arn:aws:s3:::advisor-outputs", "arn:aws:s3:::advisor-outputs/*"]},
+    {"Sid": "Tables", "Effect": "Allow",
+     "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:Scan",
+                "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"],
+     "Resource": ["arn:aws:dynamodb:us-east-1:481719141347:table/advisor_leads",
+                  "arn:aws:dynamodb:us-east-1:481719141347:table/advisor_events"]},
+    {"Sid": "Models", "Effect": "Allow",
+     "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+     "Resource": "*"},
+    {"Sid": "KnowledgeBaseAndGuardrail", "Effect": "Allow",
+     "Action": ["bedrock:Retrieve", "bedrock:ApplyGuardrail"], "Resource": "*"},
+    {"Sid": "Intake", "Effect": "Allow",
+     "Action": ["transcribe:StartTranscriptionJob", "transcribe:GetTranscriptionJob",
+                "textract:StartDocumentAnalysis", "textract:GetDocumentAnalysis"], "Resource": "*"},
+    {"Sid": "Pricing", "Effect": "Allow", "Action": ["pricing:GetProducts", "pricing:DescribeServices"], "Resource": "*"}
+  ]
+}

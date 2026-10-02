@@ -1,7 +1,10 @@
 """Console stage panel 5 — Cost (reads outputs/<lead_id>/cost.json)."""
 import streamlit as st
 
+from components.ui import section
+
 from components.text import md
+from components import versions as V
 from services import artifacts
 from services.aws import OUTPUTS_BUCKET
 
@@ -17,10 +20,17 @@ def _usd(x) -> str:
 
 def render_cost(lead_id: str) -> None:
     c = _load(lead_id)
-    with st.expander("5 · Cost", expanded=c is not None):
+    with section("5 · Cost", expanded=c is not None):
         if c is None:
             st.caption("Not priced yet.")
             return
+        in_use = V.in_use_version(lead_id) or c.get("architecture_version")
+        vers = V.list_versions(lead_id, "cost") or [c.get("architecture_version")]
+        shown = V.pick(lead_id, vers, in_use, "cost")
+        if shown != c.get("architecture_version"):
+            c = V.load_json(f"{lead_id}/cost_v{shown}.json") or c
+        if in_use is not None and shown != in_use:
+            st.info(f"You're viewing the cost of **v{shown}**. The brief uses **v{in_use}**.")
         t, budget = c["totals"], c.get("budget_usd")
         m = st.columns(4)
         m[0].metric("Low / month", _usd(t["low"]))

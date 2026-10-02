@@ -12,7 +12,7 @@ from datetime import date
 
 from services.aws import session
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ROOT = os.getenv("ADVISOR_DATA_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CACHE_DIR = os.getenv("PRICING_CACHE_DIR", os.path.join(ROOT, "pricing_cache"))
 MANUAL_FILE = os.path.join(ROOT, "pricing", "manual_prices.json")
 CACHE_DAYS = 7
