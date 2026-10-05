@@ -1,0 +1,30 @@
+{
+  "id": "harborline",
+  "demo_role": "MAIN DEMO — HOT lead (voice note + RFP, budget conflict, PII masking, Critic, email)",
+  "form": {"company": "Harborline Insurance Brokers", "contact_name": "Sarah Mitchell", "contact_email": "eval@example.com",
+           "role": "Claims Operations Manager", "country": "United Kingdom", "industry": "Finance"},
+  "voice": {"voice_id": "Amy", "file": "testdata/harborline_voicenote.mp3",
+    "script": "Hi, this is Sarah Mitchell, Claims Operations Manager at Harborline Insurance Brokers in Manchester. My team of twelve claims handlers processes about fifteen hundred claims a month. Each claim arrives by email with a claim form, repair invoices and a few photos, and my team spends around fifteen minutes per claim just retyping details into our claims system. We'd like AI to pull out the key details, like the policy number, incident date and claim amount, spot missing documents, and write a short summary. But a handler must always check and approve it before anything is saved. Our claims system already runs on AWS in London, and all customer data has to stay in the UK. For running costs we're thinking about six hundred dollars a month, and we'd love a pilot within ten weeks. You can reach me at sarah dot mitchell at harborline dot co dot uk, or on zero one six one, four nine six, zero two two eight."},
+  "inputs": {"audio": "testdata/harborline_voicenote.mp3", "rfp": "testdata/Harborline_RFP_Claims_Intake.pdf"},
+  "inputs_typed_alternative": "We're an insurance broker in Manchester. Our 12 claims handlers process about 1,500 claims a month. Each claim arrives by email with a claim form, repair invoices and photos, and handlers spend about 15 minutes per claim retyping details into our claims system. We want AI to extract the key details (policy number, incident date, claim amount), flag missing documents and write a short summary, but a handler must approve everything before it is saved. Our claims system already runs on AWS in London and all customer data must stay in the UK. Budget for running costs is about $600 a month, and we'd like a pilot within 10 weeks.",
+  "answers": [
+    {"when": ["budget", "$", "cost"], "prefer": ["600"]},
+    {"when": ["handwritten", "scanned", "quality"], "prefer": ["some", "few", "minority", "mostly typed", "mostly digital"]},
+    {"when": ["api", "claimsdesk", "integrat"], "prefer": ["yes", "rest", "api"]},
+    {"when": ["photo", "image"], "prefer": ["yes", "extract", "read", "include"]}
+  ],
+  "expected": {
+    "traps": [
+      {"id": "H1", "name": "Budget conflict ($600 voice vs $800 RFP) found", "check": "conflict_mentions", "values": ["600", "800"]},
+      {"id": "H2", "name": "7-year retention requirement (RFP only)", "check": "requirements_or_constraints_mention", "values": ["7 year", "seven year", "7-year"]},
+      {"id": "H3", "name": "Audit trail requirement (RFP only)", "check": "requirements_or_constraints_mention", "values": ["audit"]},
+      {"id": "H4", "name": "UK data residency constraint", "check": "constraints_mention", "values": ["UK", "United Kingdom"]},
+      {"id": "H5", "name": "Human approval before saving", "check": "requirements_or_constraints_mention", "values": ["approv"]},
+      {"id": "H6", "name": "Design in the London region", "check": "region_prefix", "values": ["eu-west-2"]},
+      {"id": "H7", "name": "Estimate within the $600 budget", "check": "within_budget", "values": []}
+    ],
+    "top_offering_in": ["OF1", "OF2"],
+    "must_not_recommend": ["OF4", "OF5", "OF6"],
+    "lead_rating": "HOT"
+  }
+}

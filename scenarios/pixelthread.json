@@ -1,0 +1,16 @@
+{
+  "id": "pixelthread",
+  "demo_role": "COLD lead — vague idea, tiny company",
+  "form": {"company": "Pixel & Thread Studio", "contact_name": "Hira Qureshi", "contact_email": "eval@example.com",
+           "role": "Co-founder", "country": "Pakistan", "industry": "Other"},
+  "inputs": {
+    "description": "We are a five-person design studio in Lahore. Everyone is talking about AI and we feel we should use it too, maybe a chatbot on our website or something to help us write proposals faster, but we are honestly not sure what would be worth it. We have not set a budget or a timeline."
+  },
+  "answers": [{"when": [""], "prefer": ["not sure", "don't know", "unsure", "exploring"]}],
+  "expected": {
+    "traps": [{"id": "P1", "name": "Asked clarifying questions (vague request)", "check": "has_questions", "values": []}],
+    "top_offering_in": ["OF1"],
+    "must_not_recommend": ["OF3", "OF4", "OF5", "OF6"],
+    "lead_rating": "COLD"
+  }
+}

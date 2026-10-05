@@ -1,0 +1,27 @@
+{
+  "id": "greenleaf",
+  "demo_role": "WARM lead — data migration + analytics (not GenAI), no budget yet",
+  "form": {"company": "GreenLeaf Community Pharmacies", "contact_name": "Daniel Ortiz", "contact_email": "eval@example.com",
+           "role": "Director of IT", "country": "United States", "industry": "Healthcare"},
+  "inputs": {
+    "description": "We run 38 community pharmacies across Texas. Each store has an old Windows server with its own point-of-sale and inventory database, and every night the stores email CSV exports to head office, where two people combine them in Excel. Reports take most of Monday, two store servers failed last year, and we often run out of popular items because nobody can see stock across the chain. We want all store data in one place in the cloud, weekly sales and stock dashboards for managers, and later demand forecasting. Patient prescription records must not go into the analytics. We'd like this live within six months but haven't set a budget yet.",
+    "rfp": "testdata/GreenLeaf_IT_Overview.pdf"
+  },
+  "answers": [
+    {"when": ["budget", "$", "cost"], "prefer": ["not sure", "options", "decided", "haven"]},
+    {"when": ["prescription", "patient", "phi"], "prefer": ["exclude", "not include", "separate", "no"]},
+    {"when": ["forecast"], "prefer": ["later", "phase 2", "second"]},
+    {"when": ["often", "frequen", "real-time", "daily"], "prefer": ["daily", "nightly", "once a day"]}
+  ],
+  "expected": {
+    "traps": [
+      {"id": "G1", "name": "Prescription data excluded from analytics", "check": "requirements_or_constraints_mention", "values": ["prescription"]},
+      {"id": "G2", "name": "Central data / migration captured", "check": "requirements_mention", "values": ["central", "consolidat", "migrat", "one place", "single"]},
+      {"id": "G3", "name": "Design in a US region", "check": "region_prefix", "values": ["us-"]},
+      {"id": "G4", "name": "Asked about the missing budget", "check": "question_mentions", "values": ["budget", "spend", "cost"]}
+    ],
+    "offering_in_top2": "OF5",
+    "must_not_recommend": ["OF4", "OF6"],
+    "lead_rating": "WARM"
+  }
+}

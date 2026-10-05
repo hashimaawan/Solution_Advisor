@@ -13,7 +13,7 @@ import shutil
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DEPENDENCIES = ["bedrock-agentcore", "strands-agents>=1.0", "boto3>=1.35", "pydantic>=2.0", "python-dotenv>=1.0", "markdown>=3.5"]
+DEPENDENCIES = ["bedrock-agentcore", "strands-agents>=1.0", "boto3>=1.35", "pydantic>=2.0", "python-dotenv>=1.0", "markdown>=3.5", "requests>=2.31"]
 SKIP_KEYS = {"AWS_PROFILE", "REVIEWER_PASSWORD", "BACKEND_MODE", "AGENT_RUNTIME_ARN", "AUTO_RUN"}
 
 ap = argparse.ArgumentParser()

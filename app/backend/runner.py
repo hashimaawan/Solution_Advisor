@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 MAX_CRITIC_ROUNDS = 2
 from services import artifacts
-from services.aws import OUTPUTS_BUCKET
+from services.aws import OUTPUTS_BUCKET, PRICE_TOOL_MODE
 from services.events_repo import emit_event
 from services.leads_repo import get_lead, update_fields, update_status
 
@@ -216,7 +216,8 @@ def run_cost(lead_id: str, note: str | None = None) -> dict:
         emit_event(lead_id, "Cost Estimator", "cost", f"💲 {code} · '{keywords}' → {len(results)} price(s)")
 
     def on_download(code):
-        emit_event(lead_id, "Cost Estimator", "cost", f"⏳ Downloading AWS price list for {code} (first time; cached 7 days)…")
+        where = "via AgentCore Gateway" if PRICE_TOOL_MODE == "gateway" else "first time; cached 7 days"
+        emit_event(lead_id, "Cost Estimator", "cost", f"⏳ Fetching AWS price list for {code} ({where})…")
 
     cost, usage = cost_estimator.estimate(arch, reqs, on_search=on_search, on_download=on_download, note=note)
     cost.update(version=version, usage=usage)

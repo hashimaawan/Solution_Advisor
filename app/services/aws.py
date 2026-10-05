@@ -33,6 +33,14 @@ AUTO_RUN = os.getenv("AUTO_RUN", "true").lower() in ("1", "true", "yes")
 BACKEND_MODE = os.getenv("BACKEND_MODE", "local").lower()
 AGENT_RUNTIME_ARN = os.getenv("AGENT_RUNTIME_ARN", "")
 
+# Feature 13: where the price tool runs: local (in this process) or gateway (AgentCore Gateway over MCP)
+PRICE_TOOL_MODE = os.getenv("PRICE_TOOL_MODE", "local").lower()
+GATEWAY_URL = os.getenv("GATEWAY_URL", "")
+GATEWAY_TOKEN_URL = os.getenv("GATEWAY_TOKEN_URL", "")
+GATEWAY_CLIENT_ID = os.getenv("GATEWAY_CLIENT_ID", "")
+GATEWAY_CLIENT_SECRET = os.getenv("GATEWAY_CLIENT_SECRET", "")
+GATEWAY_SCOPE = os.getenv("GATEWAY_SCOPE", "")
+
 
 @lru_cache(maxsize=1)
 def session() -> boto3.Session:

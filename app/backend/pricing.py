@@ -10,7 +10,7 @@ import os
 import time
 from datetime import date
 
-from services.aws import session
+from services.aws import PRICE_TOOL_MODE, session
 
 ROOT = os.getenv("ADVISOR_DATA_DIR") or os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CACHE_DIR = os.getenv("PRICING_CACHE_DIR", os.path.join(ROOT, "pricing_cache"))
@@ -49,6 +49,9 @@ def service_codes() -> list[str]:
 
 
 def find_service_codes(keyword: str) -> list[str]:
+    if PRICE_TOOL_MODE == "gateway":                       # the same lookup, hosted on AgentCore Gateway
+        from services import gateway_client
+        return gateway_client.call("find_service_code", {"keyword": keyword}).get("service_codes", [])
     k = keyword.lower().replace(" ", "")
     return [c for c in service_codes() if k in c.lower()][:15]
 
@@ -159,6 +162,16 @@ class PriceBook:
         if service_code in NEEDS_FILTER and not filters:
             raise ValueError(f"{service_code} has a huge price list. Add a filter to the keywords, "
                              f"e.g. '{NEEDS_FILTER[service_code]} linux'")
+        if PRICE_TOOL_MODE == "gateway":
+            # Same results, fetched through the gateway tool. IDs and the price registry stay local (below),
+            # so the model still only ever names a price ID and code still owns the numbers.
+            from services import gateway_client
+            if self.on_download:
+                self.on_download(service_code)
+            found = gateway_client.call("search_prices", {"service_code": service_code, "keywords": keywords,
+                                                          "region": self.region, "limit": limit}).get("results", [])
+            return self._register(found, service_code, limit)
+
         if not is_cached(service_code, self.region, filters) and self.on_download:
             self.on_download(service_code)
         for p in products(service_code, self.region, filters):
@@ -167,10 +180,15 @@ class PriceBook:
             if all(w in text for w in words):
                 found.append(p)
         found.sort(key=lambda p: (len(p["description"]), p["price_usd"]))
+        return self._register(found, service_code, limit)
+
+    def _register(self, found: list[dict], service_code: str, limit: int) -> list[dict]:
+        """Give each candidate a P-id and keep the authoritative price here, in this process."""
         out = []
         for p in found[:limit]:
             pid = f"P{len([k for k in self.candidates if k.startswith('P')]) + 1}"
             self.candidates[pid] = {**p, "id": pid, "service": service_code, "region": self.region,
-                                    "source": f"AWS Price List API ({date.today().isoformat()})"}
+                                    "source": f"AWS Price List API ({date.today().isoformat()})"
+                                              + (" via AgentCore Gateway" if PRICE_TOOL_MODE == "gateway" else "")}
             out.append(self.candidates[pid])
         return out

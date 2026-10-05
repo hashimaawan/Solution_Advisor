@@ -4,6 +4,7 @@ Score an EXISTING lead (free, no AI calls):
     python scripts\\run_eval.py --score-lead no-7490 --scenario northpeak
 Run a scenario end to end, then score it (costs roughly $0.30-1 per scenario):
     python scripts\\run_eval.py --run northpeak
+    python scripts\\run_eval.py --run demo        (the 3 demo scenarios: harborline, greenleaf, pixelthread)
     python scripts\\run_eval.py --run all
 
 A run creates a new lead (company name prefixed 'EVAL'), runs the real pipeline on THIS machine, answers the
@@ -195,7 +196,12 @@ def main() -> None:
             sys.exit("--score-lead needs --scenario")
         results.append(score(args.score_lead, load_scenario(args.scenario)))
     elif args.run:
-        names = ["northpeak", "medicare", "shoplane"] if args.run == "all" else [args.run]
+        if args.run == "all":
+            names = sorted(f[:-5] for f in os.listdir(SCENARIO_DIR) if f.endswith(".json"))
+        elif args.run == "demo":
+            names = ["harborline", "greenleaf", "pixelthread"]
+        else:
+            names = [args.run]
         for n in names:
             print(f"\n=== {n} ===")
             t0 = time.time()

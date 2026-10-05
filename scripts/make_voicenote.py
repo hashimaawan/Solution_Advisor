@@ -1,16 +1,19 @@
-"""Create the NorthPeak test voice note with Amazon Polly (one neural voice).
+"""Create a test voice note with Amazon Polly (one neural voice). About 2 US cents each.
 
-    python scripts\\make_voicenote.py
-    -> testdata\\northpeak_voicenote.mp3   (about 2 minutes, costs ~2 US cents)
+    python scripts\\make_voicenote.py                         (NorthPeak, as before -> testdata\\northpeak_voicenote.mp3)
+    python scripts\\make_voicenote.py --scenario harborline   (British voice 'Amy' -> testdata\\harborline_voicenote.mp3)
 """
+import argparse
+import json
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "app"))
 
 from services.aws import client  # noqa: E402
 
-TEXT = (
+NORTHPEAK = (
     "Hi, I'm Ayesha Khan, Head of Support at NorthPeak Logistics. We're a freight forwarder in Lahore, "
     "and most of our clients are in Germany. My team is forty agents and we get around eight thousand emails "
     "a month: tracking questions, billing, customs, and damage claims. Honestly, half of them are repetitive. "
@@ -23,9 +26,19 @@ TEXT = (
     "northpeak dot p k, or on zero three zero zero, one two three four five six seven."
 )
 
-out = os.path.join(os.path.dirname(__file__), "..", "testdata", "northpeak_voicenote.mp3")
+ap = argparse.ArgumentParser()
+ap.add_argument("--scenario")
+args = ap.parse_args()
+if args.scenario:
+    sc = json.load(open(os.path.join(ROOT, "scenarios", f"{args.scenario}.json"), encoding="utf-8"))
+    if "voice" not in sc:
+        sys.exit(f"Scenario {args.scenario} has no voice script")
+    text, voice, out = sc["voice"]["script"], sc["voice"].get("voice_id", "Joanna"), os.path.join(ROOT, sc["voice"]["file"])
+else:
+    text, voice, out = NORTHPEAK, "Joanna", os.path.join(ROOT, "testdata", "northpeak_voicenote.mp3")
+
 os.makedirs(os.path.dirname(out), exist_ok=True)
-resp = client("polly").synthesize_speech(Engine="neural", VoiceId="Joanna", OutputFormat="mp3", Text=TEXT)
+resp = client("polly").synthesize_speech(Engine="neural", VoiceId=voice, OutputFormat="mp3", Text=text)
 with open(out, "wb") as f:
     f.write(resp["AudioStream"].read())
-print(f"Saved {os.path.abspath(out)} ({os.path.getsize(out) // 1024} KB, {len(TEXT)} characters)")
+print(f"Saved {out} ({os.path.getsize(out) // 1024} KB, {len(text)} characters, voice {voice})")
